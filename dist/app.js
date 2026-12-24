@@ -2,8 +2,9 @@ import {icon} from './icons.js'
 import {sports,counts,match,step} from './engine.js'
 import {createView} from './view.js'
 import {room,validSnapshot} from './rooms.js'
-const $=id=>document.getElementById(id),modal=$('modal'),levels=['Rookie','Pro','All-Star'],settings={time:180,level:1,sound:true,name:'Guest',history:[],cups:[null,null,null],trophies:[0,0,0]}
+const $=id=>document.getElementById(id),modal=$('modal'),levels=['Rookie','Pro','All-Star'],settings={time:180,level:1,soccerPlayers:11,sound:true,name:'Guest',history:[],cups:[null,null,null],trophies:[0,0,0]}
 try{Object.assign(settings,JSON.parse(localStorage.proArena||'{}'))}catch{}
+if(![5,11].includes(settings.soccerPlayers))settings.soccerPlayers=11
 function save(){try{localStorage.proArena=JSON.stringify(settings)}catch{}}
 let sport=0,audio,view,g,mode='solo',side=0,running=false,paused=false,remote={},send,stop,keys={},pad={},last=0,acc=0,frame=0,lastSync=0,events=0,lastHeard=0
 const actions=['Shoot','Shoot','Juke']
@@ -15,7 +16,7 @@ function show(i){
  sport=(i+3)%3;let s=sports[sport]
  $('art').style.backgroundImage='url(assets/hero'+sport+'.webp)'
  $('title').innerHTML=s+' <em>27</em>';$('title').className=sport===1?'long':''
- $('format').textContent=counts[sport]+'v'+counts[sport];$('duration').textContent=settings.time/60+' min';$('level').textContent=levels[settings.level]
+ let teamSize=sport===0?settings.soccerPlayers:counts[sport];$('format').textContent=teamSize+'v'+teamSize;$('duration').textContent=settings.time/60+' min';$('level').textContent=levels[settings.level]
  $('sound').innerHTML=icon(settings.sound?'sound':'mute',22);$('sound').setAttribute('aria-label',settings.sound?'Mute sound':'Enable sound')
  $('name').textContent=settings.name;$('avatar').textContent=settings.name[0].toUpperCase()
  ;[...$('cards').children].forEach((c,j)=>c.setAttribute('aria-pressed',j===sport))
@@ -40,8 +41,8 @@ $('playTab').onclick=()=>{if(modal.open)close();$('start').focus()}
 $('profile').onclick=()=>open('Player profile','<label>Display name<input id="username" maxlength="16" autocomplete="off"></label><p>Your profile and match results are stored on this device.</p>',[['Save profile',()=>{settings.name=$('username').value.trim()||'Guest';save();show(sport);close()}]])
 $('profile').addEventListener('click',()=>{$('username').value=settings.name})
 $('settings').onclick=()=>{
- open('Match settings','<label>Match length<select id="minutes">'+[1,3,5,10].map(x=>'<option value="'+x*60+'">'+x+' min</option>').join('')+'</select></label><label>AI difficulty<select id="difficulty">'+levels.map((x,i)=>'<option value="'+i+'">'+x+'</option>').join('')+'</select></label><label>Sound effects<select id="fx"><option value="1">On</option><option value="0">Off</option></select></label>',[['Save settings',()=>{settings.time=+$('minutes').value;settings.level=+$('difficulty').value;settings.sound=!!+$('fx').value;save();show(sport);close()}]])
- $('minutes').value=settings.time;$('difficulty').value=settings.level;$('fx').value=+settings.sound
+ open('Match settings','<label>Match length<select id="minutes">'+[1,3,5,10].map(x=>'<option value="'+x*60+'">'+x+' min</option>').join('')+'</select></label><label>AI difficulty<select id="difficulty">'+levels.map((x,i)=>'<option value="'+i+'">'+x+'</option>').join('')+'</select></label><label>Soccer format<select id="soccerFormat"><option value="11">11 a side · full pitch</option><option value="5">5 a side · quick match</option></select></label><label>Sound effects<select id="fx"><option value="1">On</option><option value="0">Off</option></select></label>',[['Save settings',()=>{settings.time=+$('minutes').value;settings.level=+$('difficulty').value;settings.soccerPlayers=+$('soccerFormat').value;settings.sound=!!+$('fx').value;save();show(sport);close()}]])
+ $('minutes').value=settings.time;$('difficulty').value=settings.level;$('soccerFormat').value=settings.soccerPlayers;$('fx').value=+settings.sound
 }
 function controls(){
  let lines=[['Move','W A S D'],['Sprint','Shift'],[sport===1?'Hold and release to shoot':sport===2?'Juke':'Shoot','Space'],['Pass / switch player','X'],[sport===2?'Diving tackle':'Steal','Space'],['Camera','C'],['Pause','Esc']]
@@ -81,7 +82,7 @@ function connect(code,host){
   show(m.start.s);start(m.start)
  }
  if(m.state&&running){
-  if(!validSnapshot(m.state,sport))return disconnect('Match data could not be read. Please reconnect.')
+  if(!validSnapshot(m.state,sport)||m.state.n!==g.n)return disconnect('Match data could not be read. Please reconnect.')
   g=m.state;if(g.time<=0)finish()
  }
  },msg=>{if($('status'))$('status').textContent=msg},disconnect)
@@ -90,7 +91,7 @@ function disconnect(msg){if(running)cleanup();exitRoom();open('Room closed','<p>
 if(/^#room=[A-Z0-9]{6}$/.test(location.hash)){friends();$('join').value=location.hash.slice(6);history.replaceState(null,'',location.pathname)}
 function start(initial){
  modal.close();beep(635);$('home').hidden=true;$('game').hidden=false
- g=initial||match(sport,settings.time,mode==='cup'?settings.cups[sport].round:settings.level);if(!sport&&settings.sound&&audio){audio.resume().catch(()=>{});stadium=stadiumAudio(audio,g)};view=createView($('arena'),g,side,mode==='local')
+ g=initial||match(sport,settings.time,mode==='cup'?settings.cups[sport].round:settings.level,settings.soccerPlayers);if(!sport&&settings.sound&&audio){audio.resume().catch(()=>{});stadium=stadiumAudio(audio,g)};view=createView($('arena'),g,side,mode==='local')
  $('game').dataset.sport=sport;$('radar').hidden=sport!==0
  $('camera').hidden=!view.camera;$('camera').textContent=view.label||'Broadcast'
  running=true;paused=false;events=0;last=lastSync=lastHeard=performance.now();acc=0;keys={};pad={}
@@ -153,10 +154,11 @@ function hud(id,text){
 function radar(){
  const c=$('radar').getContext('2d')
  c.clearRect(0,0,328,182);c.lineWidth=2;c.strokeStyle='#ffffff92';c.strokeRect(6,6,316,170)
- c.strokeRect(6,48,42,86);c.strokeRect(280,48,42,86);c.beginPath();c.moveTo(164,6);c.lineTo(164,176);c.stroke()
- c.beginPath();c.arc(164,91,23,0,Math.PI*2);c.stroke()
+ const full=g.n===11,box=full?16.5/g.L*157:42,half=full?20.16/g.W*84:43
+ c.strokeRect(6,91-half,box,half*2);c.strokeRect(322-box,91-half,box,half*2);c.beginPath();c.moveTo(164,6);c.lineTo(164,176);c.stroke()
+ c.beginPath();c.ellipse(164,91,full?9.15/g.L*157:23,full?9.15/g.W*84:23,0,0,Math.PI*2);c.stroke()
  function dot(p,r,col,border){c.beginPath();c.arc(164+157*p.x/g.L,91+84*p.z/g.W,r,0,Math.PI*2);c.fillStyle=col;c.fill();c.strokeStyle=border;c.stroke()}
- g.p.forEach((p,i)=>dot(p,g.a.includes(i)?8:6,p.team?'#ff4561':'#378eff',g.a.includes(i)?'#fff':'#111d'))
+ g.p.forEach((p,i)=>dot(p,g.a.includes(i)?(full?6:8):(full?4.4:6),p.team?'#ff4561':'#378eff',g.a.includes(i)?'#fff':'#111d'))
  dot(g.ball,4,'#fff','#111')
 }
 function loop(now){
@@ -167,7 +169,7 @@ function loop(now){
  if(send&&now-lastHeard>15000){disconnect('Connection timed out.');return}
  let orient=view.orient||((v)=>v),own=paused?{}:orient(input()),both=[own,mode==='local'?orient(input(true)):mode==='host'?remote:null]
  if(mode!=='guest'){acc+=delta;while(acc>=1/60){step(g,both,1/60);acc-=1/60}}
- if(send&&(now-lastSync>=32||g.time<=0)){send(mode==='guest'?{input:own}:{state:g});lastSync=now}
+ if(send&&(now-lastSync>=(mode==='host'&&sport===0&&g.n===11?50:32)||g.time<=0)){send(mode==='guest'?{input:own}:{state:g});lastSync=now}
  if(g.time<=0){finish();return}
  if(stadium)stadium.update(g);else if(events!==g.events){events=g.events;beep(g.wait>0?750:185)}
  view.draw(g);if(sport===0)radar()

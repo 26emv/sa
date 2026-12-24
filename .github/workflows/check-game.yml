@@ -13,7 +13,7 @@ concurrency:
 jobs:
   validate:
     runs-on: ubuntu-latest
-    timeout-minutes: 8
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
@@ -31,7 +31,7 @@ jobs:
           }
           echo "rights=$(changed assets.json rights.mjs .github/upstream.mjs dist/assets)" >> "$GITHUB_OUTPUT"
           echo "game=$(changed dist index.html .github/browser .github/workflows/check-game.yml)" >> "$GITHUB_OUTPUT"
-          echo "rooms=$(changed dist/rooms.js dist/assets/peerjs.min.js .github/browser/check.mjs)" >> "$GITHUB_OUTPUT"
+          echo "rooms=$(changed dist/rooms.js dist/engine.js dist/assets/peerjs.min.js .github/browser/check.mjs)" >> "$GITHUB_OUTPUT"
       - name: Check syntax, assets, licenses, match rules and scenes
         run: |
           for file in dist/*.js *.mjs .github/*.mjs .github/browser/*.mjs; do node --check "$file"; done

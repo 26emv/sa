@@ -47,7 +47,7 @@
     },
     "head-notice.txt": {
       "license": "CC0-1.0",
-      "sha256": "b3276cc30d17137742cddf19f03fd9e99488e2d0cb8e13a6792b6c93db59a818",
+      "sha256": "59efb66ee54cf049fc171a43aef27fea278c3c55c7ff4b45cda3771d16160ea5",
       "source": "MakeHuman base mesh a8bc2d54ff0ac92e78ff71431b1023eda42bf482"
     },
     "hero0.webp": {
@@ -107,6 +107,11 @@
     "player-head.js": {
       "license": "CC0-1.0",
       "sha256": "bef4f1b20185cea5d136156fab41f8cf54e7a567f3b5cecb2ae60a479624244e",
+      "source": "MakeHuman base mesh a8bc2d54ff0ac92e78ff71431b1023eda42bf482"
+    },
+    "player-lod.js": {
+      "license": "CC0-1.0",
+      "sha256": "d228000bf1ae2fa21cc400f3f3a0fc12fbd59eee601eaf3aaefee0d4452e70e1",
       "source": "MakeHuman base mesh a8bc2d54ff0ac92e78ff71431b1023eda42bf482"
     },
     "sdp-3.2.0.tgz.LICENSE.txt": {

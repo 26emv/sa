@@ -30,3 +30,15 @@ Next visual targets are more varied locomotion and contact animation, a lower-co
 stadium crowd LOD with better individual detail, and physical-device frame-rate testing. General
 reference: EA's public gameplay fundamentals discussion identifies animation transitions,
 ball-distance-dependent action choice and responsiveness as important. Create independent designs.
+
+## Full-size soccer distance meshes
+
+The Blender stadium distance meshes workflow verifies the SHA-256 of the already
+approved head and clothed body, then runs lod.py. The review scene renders the
+retained anatomy at two triangle budgets. The match mesh has 2,466 source vertices
+and the near-terrace spectator mesh has 288. These are derived from the same CC0
+source, not a new external download. The live game uses the same skeleton and
+swaps in full-detail body geometry for nearby camera views; distance meshes are
+used for broadcast and tactical views. A lazy high-detail cache plus frustum
+culling and simplified upper-tier spectators keep full-size matches tractable.
+Inspect browser-generated gameplay screenshots separately from the Blender render.

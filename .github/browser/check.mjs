@@ -55,6 +55,7 @@ async function play(touch,flat){
   for(const [i,sport] of ['Soccer','Basketball','Gridiron'].entries()){
     await press(page.locator('.card').nth(i))
     assert((await page.locator('#title').innerText()).toLowerCase().includes(sport.toLowerCase()))
+    if(!i)assert.equal(await page.locator('#format').innerText(),'11v11')
     await press(page.locator('#start'))
     await page.waitForFunction(s=>document.querySelector('#game').dataset.sport===String(s)
       && document.querySelector('#time').textContent && document.querySelector('#arena canvas')?.width>0,i)
@@ -62,7 +63,7 @@ async function play(touch,flat){
     assert(await canvas.evaluate((el,flat)=>!!el.getContext(flat?'2d':'webgl2'),flat))
     const before=await page.locator('#camera').innerText()
     if(!i&&!flat){
-      assert(await page.evaluate(()=>performance.getEntriesByType('resource').some(r=>r.name.endsWith('/assets/player-body.js'))),'Body mesh must load from the reviewed local asset')
+      assert(await page.evaluate(()=>['player-body.js','player-lod.js'].every(name=>performance.getEntriesByType('resource').some(r=>r.name.endsWith('/assets/'+name)))),'Reviewed full and distance meshes must load locally')
       if(process.env.SHOTS)await page.screenshot({path:process.env.SHOTS+'/Soccer-broadcast'+(touch?'-touch':'')+'.jpg'})
     }
     if(touch){
@@ -90,6 +91,13 @@ async function play(touch,flat){
     assert.equal(await canvas.count(),0)
     assert.deepEqual(errors,[])
     console.log(sport,touch?'touch':'desktop',flat?'fallback':'WebGL 2','passed')
+  }
+  if(touch&&flat){
+    await press(page.locator('.card').first());await press(page.locator('#settings'))
+    await page.locator('#soccerFormat').selectOption('5');await press(button(page,'Save settings'))
+    assert.equal(await page.locator('#format').innerText(),'5v5');await press(page.locator('#start'))
+    await page.locator('#arena canvas').waitFor();await press(page.locator('#pause'));await press(button(page,'Leave match'))
+    await page.locator('#home').waitFor();console.log('Quick soccer format and match passed')
   }
   if(!touch){
     await page.locator('#friends').click()

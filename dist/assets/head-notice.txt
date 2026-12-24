@@ -11,4 +11,6 @@ The source license separates bundled graphical assets, including the base mesh,
 from the program code. Only the CC0 base mesh geometry is used.
 GitHub's Blender head workflow crops the head, refines and triangulates the mesh,
 and generates generic facial colors. The body workflow uses the helper garment shell and cropped hands only,
-retargeted to the original rig. The game uses fictional athletes.
+retargeted to the original rig. The distance meshes are Blender-decimated versions of the same
+reviewed head and clothed body files, with their joint weights retained.
+The game uses fictional athletes.

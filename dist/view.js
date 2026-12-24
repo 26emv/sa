@@ -1,9 +1,11 @@
 import * as T from './assets/three.module.min.js'
 import {athlete} from './athlete.js'
+import LOD from './assets/player-lod.js'
 const pi=Math.PI,colors=['#1672ff','#e92347']
 function canvas(w,h){let c=document.createElement('canvas');c.width=w;c.height=h;return c.getContext('2d')}
-function court({s,L,W}){
- let c=canvas(2048,1024),mw=L+(s===2?5:2),mh=W+2
+function court({s,L,W,n}){
+ const full=s===0&&n===11
+ let c=canvas(2048,1024),mw=L+(s===2||full?5:2),mh=W+(full?4:2)
  c.scale(1024/mw,512/mh);c.translate(mw,mh)
  function rect(x,z,w,h,color){c.fillStyle=color;c.fillRect(x,z,w,h)}
  function line(x,z,x2,z2){c.beginPath();c.moveTo(x,z);c.lineTo(x2,z2);c.stroke()}
@@ -44,7 +46,11 @@ function court({s,L,W}){
  for(let d of [-1,1]){
  c.save();c.scale(d,1)
  if(s===0){
- c.strokeRect(L-7,-7,7,14);c.strokeRect(L-2.8,-4.6,2.8,9.2);circle(L-4.8,0,.12);circle(L-4.8,0,3.5,pi*.72,pi*1.28)
+ if(full){
+  c.strokeRect(L-16.5,-20.16,16.5,40.32);c.strokeRect(L-5.5,-9.16,5.5,18.32)
+  circle(L-11,0,.12);let a=Math.acos(5.5/9.15);circle(L-11,0,9.15,pi-a,pi+a)
+  circle(L,W,1,pi,1.5*pi);circle(L,-W,1,.5*pi,pi)
+ }else{c.strokeRect(L-7,-7,7,14);c.strokeRect(L-2.8,-4.6,2.8,9.2);circle(L-4.8,0,.12);circle(L-4.8,0,3.5,pi*.72,pi*1.28)}
  }else if(s===1){
  rect(L-5.8,-2.45,5.8,4.9,'#102951');
  c.save();c.translate(L+1.06,0);c.rotate(pi/2);c.scale(1,d);c.fillStyle='white';c.font='italic 900 1.08px Arial';c.fillText('P R O   A R E N A',0,0);c.restore()
@@ -62,15 +68,15 @@ function court({s,L,W}){
  c.restore()
  }
  c.strokeRect(-L,-W,2*L,2*W);line(0,-W,0,W)
- if(s!==2)circle(0,0,s?1.8:3.6)
+ if(s!==2){circle(0,0,s?1.8:full?9.15:3.6);if(!s)circle(0,0,.12)}
  c.fillStyle='#ffffff96';c.font='italic bold '+(s?'.92':'1.25')+'px Arial';c.fillText('PRO ARENA',0,-W-1)
  return {c:c.canvas,mw,mh}
 }
 export function createView(el,g,side=0,local=false){
- let {s,L,W}=g,{c,mw,mh}=court(g),r,web=document.createElement('canvas')
+ let {s,L,W}=g,{c,mw,mh}=court(g),full=s===0&&g.n===11,r,web=document.createElement('canvas')
  if(!web.getContext('webgl2',{antialias:true}))return flat(el,g,c,mw,mh)
  r=new T.WebGLRenderer({canvas:web,antialias:true});el.replaceChildren(web);r.setPixelRatio(Math.min(devicePixelRatio,1.6))
- let scene=new T.Scene(),camera=new T.PerspectiveCamera(42,1,.1,180),materials={},geo={},all=[]
+ let scene=new T.Scene(),camera=new T.PerspectiveCamera(42,1,.1,full?260:180),materials={},geo={},all=[]
  const mat=color=>typeof color==='string'?(materials[color]??=new T.MeshStandardMaterial({color,roughness:.78})):color
  function add(parent,obj,x,y,z){obj.position.set(x,y,z);parent.add(obj);return obj}
  function shape(parent,type,col,x,y,z,a,b,d){
@@ -128,7 +134,7 @@ export function createView(el,g,side=0,local=false){
  scene.add(new T.HemisphereLight(0xe6f0ff,0xccbfa9,s===0?1.12:1.38))
  let sun=add(scene,new T.DirectionalLight(0xfff4de,s===0?2.25:2.5),-12,15,8)
  sun.castShadow=true;sun.shadow.mapSize.set(2048,2048)
- Object.assign(sun.shadow.camera,{left:-24,right:24,top:23,bottom:-23,near:.1,far:82});sun.shadow.camera.updateProjectionMatrix()
+ Object.assign(sun.shadow.camera,{left:full?-34:-24,right:full?34:24,top:full?33:23,bottom:full?-33:-23,near:.1,far:100});sun.shadow.camera.updateProjectionMatrix()
  sun.shadow.bias=-.00028;sun.shadow.normalBias=.022;sun.shadow.radius=2;scene.add(sun.target)
  add(scene,new T.DirectionalLight(0xc5dfff,s===0?.85:1.52),7,8,-12)
  let ad=canvas(1024,64);ad.fillStyle='#0b3286';ad.fillRect(0,0,1024,64);ad.fillStyle='white';ad.font='italic bold 35px Arial';ad.textAlign='center';ad.fillText('PRO ARENA      ///      PRO ARENA      ///      PRO ARENA',512,47)
@@ -140,7 +146,9 @@ export function createView(el,g,side=0,local=false){
  const fanMaterial=new T.MeshBasicMaterial({map:s===0?null:stands,color:s===0?0x101927:s===1?0xe0e6fc:0xf1f0f4})
  const fixtures=[],clocks=[],seating=[]
  for(let d of [-1,1]){
- for(let j=-1;j<=1;j++)box(scene,board,j*mw*.685,.48,d*mh,mw*.68,.96,.18)
+ const panels=full?9:3
+ for(let j=0;j<panels;j++)box(scene,board,(j+.5-panels/2)*2*mw/panels,.48,d*mh,2*mw/panels-.04,.96,.18)
+ if(full)for(let j=0;j<6;j++)box(scene,board,d*mw,.48,(j-2.5)*2*mh/6,.18,.96,2*mh/6-.04)
  for(let axis of [0,1]){
   let width=axis?mh:mw,depth=axis?mw:mh,rise=s===1?12:17,run=rise*.68
   const tiers=3
@@ -157,24 +165,31 @@ export function createView(el,g,side=0,local=false){
  }
  let first=scene.children.length
  if(s===0){
- for(let z of [-3.45,3.45])rod(scene,'white',d*L,1.3,z,.085,2.6,.085)
- box(scene,'white',d*L,2.6,0,.14,.13,7)
- // Net has open mouth and square openings, sloping roof and rear support.
+ const mouth=full?3.66:3.45,gh=full?2.44:2.6,roof=full?1.75:1.24,deep=full?2.15:1.65,rear=gh*.75
+ for(let z of [-mouth,mouth])rod(scene,'white',d*L,gh/2,z,.116,gh,.116)
+ box(scene,'white',d*L,gh,.0,.116,.116,mouth*2+.116)
+ // Open mouth, square mesh, tensioned roof and rear support.
  const threads=[],seg=(x,y,z,X,Y,Z)=>threads.push(d*(L+x),y,z,d*(L+X),Y,Z)
- for(let j=0;j<=30;j++){let z=(j/30-.5)*6.9
-  seg(.04,2.58,z,1.24,1.93,z);seg(1.24,1.93,z,1.65,.04,z)
+ for(let j=0;j<=34;j++){let z=(j/34-.5)*mouth*2
+  seg(.04,gh-.035,z,roof,rear,z);seg(roof,rear,z,deep,.035,z)
  }
- for(let k=0;k<=10;k++){
-  let t=k/10,x=1.24+.41*t,y=1.93*(1-t)+.04*t
-  seg(x,y,-3.45,x,y,3.45)
+ for(let k=0;k<=12;k++){
+  let t=k/12,x=roof+(deep-roof)*t,y=rear*(1-t)+.035*t
+  seg(x,y,-mouth,x,y,mouth)
  }
- for(let k=1;k<=6;k++){let x=k/6*1.24,y=2.58-.65*k/6;seg(x,y,-3.45,x,y,3.45)}
- for(let z of [-3.45,3.45]){
-  for(let k=0;k<=12;k++){let y=k/12*2.58;seg(.04,y,z,y>1.93?(2.58-y)/.65*1.24:1.24+.41*(1.93-y)/1.93,y,z)}
-  for(let k=1;k<=6;k++){let x=k*.25;seg(x,.04,z,x,x<=1.24?2.58-.65*x/1.24:1.93*(1-(x-1.24)/.41),z)}
+ for(let k=1;k<=8;k++){let x=k/8*roof,y=gh-(gh-rear)*k/8;seg(x,y,-mouth,x,y,mouth)}
+ for(let z of [-mouth,mouth]){
+  for(let k=0;k<=13;k++){let y=k/13*gh;seg(.04,y,z,y>rear?(gh-y)/(gh-rear)*roof:roof+(deep-roof)*(rear-y)/rear,y,z)}
+  for(let k=1;k<=8;k++){let x=k/8*deep;seg(x,.035,z,x,x<=roof?gh-(gh-rear)*x/roof:rear*(1-(x-roof)/(deep-roof)),z)}
  }
  const net=new T.BufferGeometry();net.setAttribute('position',new T.Float32BufferAttribute(threads,3))
- scene.add(new T.LineSegments(net,new T.LineBasicMaterial({color:0xe0e6df,transparent:true,opacity:.65})))
+ scene.add(new T.LineSegments(net,new T.LineBasicMaterial({color:0xe0e6df,transparent:true,opacity:.61})))
+ if(full)for(let z of [-W,W]){
+  rod(scene,'#e7d74b',d*L,.76,z,.025,1.52,.025)
+  const flag=new T.BufferGeometry();flag.setAttribute('position',new T.Float32BufferAttribute([0,0,0,0,.26,0,.38,.13,0],3));flag.computeVertexNormals()
+  let f=add(scene,new T.Mesh(flag,new T.MeshStandardMaterial({color:0xe9b83e,side:T.DoubleSide})),d*L,1.20,z);f.rotation.y=d*.5
+ }
+
  }else if(s===1){
  box(scene,'#152444',d*(L+.6),1.65,0,.28,3.3,.34);box(scene,'#ddeaff',d*(L-.25),3.32,0,1.8,.12,.14)
  box(scene,new T.MeshBasicMaterial({color:0xcfeaff,transparent:true,opacity:.65}),d*(L-1.15),3.46,0,.09,1.1,1.86)
@@ -191,7 +206,7 @@ export function createView(el,g,side=0,local=false){
  fixtures.push({d,pieces:scene.children.slice(first)})
  }
  const shadowMat=new T.MeshBasicMaterial({color:0x001023,transparent:true,opacity:.35})
- let models=g.p.map((p,i)=>athlete(scene,p,i,s,weave))
+ let models=g.p.map((p,i)=>athlete(scene,p,i,s,weave,full))
  let contact=canvas(128,128),grad=contact.createRadialGradient(64,64,0,64,64,64)
  grad.addColorStop(0,'rgba(4,9,17,.55)');grad.addColorStop(.45,'rgba(3,6,12,.21)');grad.addColorStop(1,'rgba(1,3,7,0)')
  contact.fillStyle=grad;contact.fillRect(0,0,128,128)
@@ -215,10 +230,10 @@ export function createView(el,g,side=0,local=false){
  if(s===1)for(let j=0;j<3;j++){let stripe=add(ball,new T.Mesh(new T.TorusGeometry(.994,.029,4,24),mat('#391b0c')),0,0,0);stripe.rotation.set(j===1?pi/2:0,j===2?pi/2:0,0)}
  ball.scale.multiplyScalar(s===1?.69:s===2?.68:.52);ball.castShadow=true;shadow.scale.multiplyScalar(s===0?.52:.68)
  let target=s===2?box(scene,'#ffd52a',0,.035,0,.11,.04,W*2):null
- const animateFans=s===0?terraces(scene,seating,add,mw,mh):null
+ const animateFans=s===0?terraces(scene,seating,add,mw,mh,full):null
  const drive=side?-1:1,labels=s===0?['Broadcast','Pitchside','Wide','End line','Tactical']:['Broadcast','Close','Wide',s===1?'Baseline':'Quarterback']
  let scrimmage=s===2?box(scene,'#1675ff',0,.032,0,.085,.04,W*2):null
- let cx=g.ball.x,cz=g.ball.z,w,h,mode=s&&!local?3:0,zoom=s===0?1.26:1,previous=performance.now(),bx=cx,bz=cz,by=.16,quality=Math.min(devicePixelRatio,1.6),slow=0
+ let cx=g.ball.x,cz=g.ball.z,w,h,mode=s&&!local?3:0,zoom=full?1.28:s===0?1.26:1,previous=performance.now(),bx=cx,bz=cz,by=.16,quality=Math.min(devicePixelRatio,1.6),slow=0
  return {label:labels[mode],orient(input){
   if(mode!==3)return input
   return {...input,x:-(input.z||0)*drive,z:(input.x||0)*drive}
@@ -259,8 +274,8 @@ export function createView(el,g,side=0,local=false){
   }
  }
  let portrait=w/h<1,pan=1-Math.exp(-(g.flight?10:6.8)*dt),wide=mode===2
- zoom+=([s===0?1.26:1,.73,1.64,1,1.72][mode]-zoom)*(1-Math.exp(-5*dt))
- let dist=(s===1?14:s===2?21:18)*zoom*(portrait?(s===0&&mode===0?1.58:1.35):1)
+ zoom+=((full?[1.28,.48,1.88,1.1,2.15]:[s===0?1.26:1,.73,1.64,1,1.72])[mode]-zoom)*(1-Math.exp(-5*dt))
+ let dist=(full?34:s===1?14:s===2?21:18)*zoom*(portrait?(s===0&&mode===0?1.46:1.35):1)
  let lookX=bx+(owner?.vx||0)*.15,lookZ=bz+(owner?.vz||0)*.12
  if(mode===3&&s===1&&g.team===side)lookX+=drive*Math.min(1.75,(L-drive*bx)*.11)
  const limit=Math.max(L*.35,L-dist*.19*Math.min(w/h,2))
@@ -269,12 +284,17 @@ export function createView(el,g,side=0,local=false){
  if(!s&&mode===4)tilt=1.29
  if(!s&&mode===1)tilt=.24
  if(mode===3){
-  let hoops=s===1,away=g.team!==side,back=(hoops?10.6:12.7)*(portrait?1.38:1),height=(hoops?7.3:7.7)*(portrait?1.33:1)
-  let advance=away?-.8:hoops?Math.min(5.55,(L-drive*cx)*.38):3.7
+  let hoops=s===1,away=g.team!==side,back=(full?20:hoops?10.6:12.7)*(portrait?1.38:1),height=(full?11.5:hoops?7.3:7.7)*(portrait?1.33:1)
+  let advance=away?-.8:hoops?Math.min(5.55,(L-drive*cx)*.38):full?6.5:3.7
   camera.position.set(cx-drive*back,height,cz)
   camera.lookAt(cx+drive*advance,hoops?1.2:.76,cz)
  }else{
   camera.position.set(cx,dist*Math.sin(tilt)+.74,cz+dist*Math.cos(tilt));camera.lookAt(cx,.73,cz)
+ }
+ if(full){
+  const near=models.map((model,i)=>({i,dist:model.root.position.distanceTo(camera.position)})).sort((a,b)=>a.dist-b.dist)
+  const budget=portrait?4:7,close=new Set(near.filter(a=>a.dist<(mode===1?27:23)).slice(0,budget).map(a=>a.i))
+  for(let i=0;i<models.length;i++){models[i].setDetail(close.has(i));models[i].mesh.castShadow=near.find(a=>a.i===i).dist<73}
  }
  sun.position.set(cx-24,30,cz+16);sun.target.position.set(cx,0,cz)
  animateFans?.(g,dt)
@@ -285,7 +305,7 @@ export function createView(el,g,side=0,local=false){
   section.tread.visible=section.wall.visible=!hide
  }
  r.render(scene,camera)
- },dispose(){sun.shadow.dispose();materialTextures.forEach(t=>t.dispose());scene.traverse(o=>{o.skeleton?.dispose();o.geometry?.dispose();o.material?.map?.dispose();o.material?.dispose();if(o.isInstancedMesh)o.dispose()});r.dispose();web.remove()}}
+ },dispose(){models.forEach(m=>m.disposeDetail());sun.shadow.dispose();materialTextures.forEach(t=>t.dispose());scene.traverse(o=>{o.skeleton?.dispose();o.geometry?.dispose();o.material?.map?.dispose();o.material?.dispose();if(o.isInstancedMesh)o.dispose()});r.dispose();web.remove()}}
 }
 function flat(el,g,field,mw,mh){
  const c=canvas(1500,850),atlas=new Image();atlas.src='assets/team'+g.s+'.webp';el.replaceChildren(c.canvas)
@@ -298,13 +318,13 @@ function flat(el,g,field,mw,mh){
  if(c.canvas.width!==Math.round(w*scale)||c.canvas.height!==Math.round(h*scale)){c.canvas.width=Math.round(w*scale);c.canvas.height=Math.round(h*scale)}
  c.setTransform(scale,0,0,scale,0,0);c.fillStyle='#0b1528';c.fillRect(0,0,w,h)
  zoom+=([1,1.45,.72][mode]-zoom)*a
- let k=Math.min(w/(g.s===1?22:32),h/(g.s===1?12:17))*zoom
- if(w<h)k=w*zoom/(g.s===1?13:16)
+ let full=!g.s&&g.n===11,k=Math.min(w/(full?56:g.s===1?22:32),h/(full?32:g.s===1?12:17))*zoom
+ if(w<h)k=w*zoom/(full?28:g.s===1?13:16)
  cx+=(g.ball.x*.88-cx)*a;cz+=(g.ball.z*.8-cz)*a
  c.save();c.translate(w/2,h*.54);c.scale(k,k*.74);c.translate(-cx,-cz)
  c.drawImage(field,-mw,-mh,2*mw,2*mh)
  if(g.s===2){c.fillStyle='gold';c.fillRect(g.target,-g.W,.12,2*g.W)}
- for(let d of [-1,1]){if(!g.s){c.strokeStyle='white';c.lineWidth=.14;c.strokeRect(g.L*d,-3.45,d*1.3,6.9)}if(g.s===1){circ((g.L-1.55)*d,0,.43,'orange');circ((g.L-1.55)*d,0,.32,'#523717')}}
+ for(let d of [-1,1]){if(!g.s){c.strokeStyle='white';c.lineWidth=.14;c.strokeRect(g.L*d,full?-3.66:-3.45,d*(full?2.15:1.3),full?7.32:6.9)}if(g.s===1){circ((g.L-1.55)*d,0,.43,'orange');circ((g.L-1.55)*d,0,.32,'#523717')}}
  let order=g.p.map((p,i)=>i).sort((a,b)=>g.p[a].z-g.p[b].z)
  for(let i of order){
   let p=g.p[i],m=players[i],v=Math.hypot(p.vx,p.vz),a=g.wait>0?1:1-Math.exp(-dt*35)
@@ -322,10 +342,10 @@ function flat(el,g,field,mw,mh){
 }
 
 // Each row shares one articulated fan mesh. Instance transforms and colors vary by seat.
-function terraces(scene,sections,add,L,W){
+function terraces(scene,sections,add,L,W,full=false){
  const clock={value:0},roar={value:0},positions=[],normals=[],parts=[],indices=[]
  function oval(x,y,z,w,h,l,material,arm=0){
-  const sphere=new T.SphereGeometry(1,arm?4:6,arm?3:4),p=sphere.attributes.position,base=positions.length/3
+  const sphere=new T.SphereGeometry(1,full?4:arm?4:6,full?3:arm?3:4),p=sphere.attributes.position,base=positions.length/3
   for(let j=0;j<p.count;j++){
    let a=p.getX(j),b=p.getY(j),c=p.getZ(j)
    positions.push(x+a*w,y+b*h,z+c*l)
@@ -346,6 +366,24 @@ function terraces(scene,sections,add,L,W){
  const geo=new T.BufferGeometry()
  for(const [key,array,n] of [['position',positions,3],['normal',normals,3],['part',parts,2]])geo.setAttribute(key,new T.Float32BufferAttribute(array,n))
  geo.setIndex(indices)
+ // Nearest spectators use Blender-reduced anatomy; upper tiers keep
+ // inexpensive individually animated silhouettes. No photographic crowd cards.
+ const fanGeo=full?new T.BufferGeometry():geo
+ if(full){
+  const verts=[],face=[],part=[]
+  for(const [data,isHead] of [[LOD.crowd.b,false],[LOD.crowd.h,true]]){
+   const offset=verts.length/3,count=isHead?data.tone.length:data.c.length
+   for(let j=0;j<count;j++){
+    const x=data.p[j*3]*.0001,y=data.p[j*3+1]*.0001,z=data.p[j*3+2]*.0001
+    verts.push(x,y,z)
+    if(isHead)part.push(y>1.772?2:1,0)
+    else{const tone=data.c[j],b=data.b[j],w=data.w[j]/255,signJoint=k=>k>=3&&k<=5?-1:k>=9&&k<=11?1:0
+     part.push(tone===0?1:tone>=4?3:0,signJoint(b>>4)*(1-w)+signJoint(b&15)*w)}
+   }
+   for(const j of data.f)face.push(j+offset)
+  }
+  fanGeo.setAttribute('position',new T.Float32BufferAttribute(verts,3));fanGeo.setAttribute('part',new T.Float32BufferAttribute(part,2));fanGeo.setIndex(face);fanGeo.computeVertexNormals()
+ }
  const mat=new T.MeshLambertMaterial()
  mat.onBeforeCompile=shader=>{
   Object.assign(shader.uniforms,{fanTime:clock,cheer:roar})
@@ -355,9 +393,10 @@ function terraces(scene,sections,add,L,W){
    float phase=seed*62.8+fanTime*(2.0+seed*2.0);
    float up=smoothstep(.73,1.,seed+.12*sin(phase*.45)+cheer);
    vec3 transformed=position;
-   if(part.y!=0.){
+   if(abs(part.y)>.01){
     float a=part.y*up*(2.64+.32*sin(phase*2.));
-    transformed.xy=mat2(cos(a),sin(a),-sin(a),cos(a))*(position.xy-vec2(.21*part.y,1.31))+vec2(.21*part.y,1.31);
+    vec2 shoulder=vec2(.21*sign(part.y),1.31);
+    transformed.xy=mat2(cos(a),sin(a),-sin(a),cos(a))*(position.xy-shoulder)+shoulder;
    }
    // Supporters are mostly seated, with independent stand-and-cheer transitions.
    float sit=smoothstep(.21,.66,fract(seed*12.53))*(1.-smoothstep(.12,.70,cheer))*(1.-up*.8);
@@ -376,7 +415,7 @@ function terraces(scene,sections,add,L,W){
 
  for(const section of sections){
   const {axis,d,tier}=section,rows=5,span=(axis?W:L)+(tier+.4)*3.85,n=Math.floor(span*2/(.65+tier*.07))
-  const fans=new T.InstancedMesh(geo,mat,n*rows),seats=new T.InstancedMesh(seatGeometry,seatMaterial,n*rows),pose=new T.Object3D()
+  const fans=new T.InstancedMesh(full&&tier===0?fanGeo:geo,mat,n*rows),seats=new T.InstancedMesh(seatGeometry,seatMaterial,n*rows),pose=new T.Object3D()
   for(let i=0;i<n*rows;i++){
    const row=Math.floor(i/n),x=(i%n-(n-1)/2)*(.65+tier*.07),depth=(axis?L:W)+tier*3.85+row*.60
    pose.position.set(axis?d*depth:x,tier*5.66+row*1.12+.85,axis?x:d*depth)
