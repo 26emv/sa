@@ -1,11 +1,16 @@
 import {match,step,counts} from './dist/engine.js'
 import assert from 'node:assert/strict'
-import {room} from './dist/rooms.js'
+import {room,validSnapshot} from './dist/rooms.js'
 import {createView} from './dist/view.js'
 const run=(g,n,a={},b={})=>{for(let i=0;i<n;i++)step(g,[a,b],1/60)}
 for(let s=0;s<3;s++){
  let g=match(s)
  assert.equal(g.p.length,counts[s]*2)
+ assert(validSnapshot(JSON.parse(JSON.stringify(g)),s))
+ assert(!validSnapshot({...g,score:['invalid',0]},s))
+ assert(!validSnapshot({...g,a:[0,99]},s))
+ assert(!validSnapshot({...g,ball:null},s))
+ assert(!validSnapshot(g,(s+1)%3))
  let x=g.p[0].x;run(g,25,{x:1,run:true});assert(g.p[0].x>x+1)
  run(g,1,{pass:true},{pass:true});assert(g.flight);assert.notEqual(g.a[1],counts[s])
  run(g,70);assert.notEqual(g.o,-1)
@@ -14,6 +19,7 @@ for(let s=0;s<3;s++){
  for(let n=0;n<10000&&a.time>0;n++){
  let k=()=>({x:Math.sin(n*.01),z:Math.cos(n*.03),action:n%87<28,pass:n%120===0})
  step(a,[i<5?null:k(),i<7?null:k()],1/60)
+ if(n%60===0)assert(validSnapshot(a,s))
  assert(Number.isFinite(a.ball.x+a.ball.y+a.ball.z));assert(a.p.every(p=>Math.abs(p.x)<=a.L&&Math.abs(p.z)<=a.W))
  }assert.equal(a.time,0)
  }
@@ -39,3 +45,23 @@ let offense=match(2);run(offense,12);assert(offense.ready>0);assert.equal(offens
 let clock=match(1);assert.equal(clock.p.length,10);clock.shot=.01;run(clock,1);assert.equal(clock.team,1)
 let shot=match(1);shot.p[0].x=9;run(shot,35,{action:true});run(shot,1);assert(shot.ball.y>2)
 console.log('Formation, shot clock, five-on-five and jump shot passed')
+
+// An opened host should be reachable even when the friend takes over 14s to join.
+let handlers={},timerCleared=false,script
+const originalTimeout=global.setTimeout,originalClear=global.clearTimeout
+global.Peer=class {on(event,cb){handlers[event]=cb}destroy(){}}
+global.document.head.append=tag=>script=tag
+global.setTimeout=()=>42
+global.clearTimeout=id=>{if(id===42)timerCleared=true}
+try{
+ const fresh=await import('./dist/rooms.js?timeout-test')
+ const stop=fresh.room('TEST02',true,()=>{},()=>{},()=>{},assert.fail)
+ script.onload()
+ await Promise.resolve()
+ handlers.open()
+ assert(timerCleared)
+ stop()
+}finally{
+ global.setTimeout=originalTimeout;global.clearTimeout=originalClear;delete global.Peer
+}
+console.log('Host availability timer and online snapshot checks passed')

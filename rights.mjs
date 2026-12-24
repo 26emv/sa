@@ -1,0 +1,71 @@
+// Offline release checks. No package install or network required.
+import {readFileSync as read, readdirSync, lstatSync} from 'node:fs'
+import {createHash} from 'node:crypto'
+import assert from 'node:assert/strict'
+
+const digest=bytes=>createHash('sha256').update(bytes).digest('hex')
+const manifest=read('assets.json')
+const {files,packages}=JSON.parse(manifest)
+const dir='dist/assets/'
+const required={
+  'three-0.175.0.tgz':'MIT', 'peerjs-1.5.5.tgz':'MIT',
+  'fontsource-anton-5.3.1.tgz':'OFL-1.1','fontsource-variable-inter-5.3.2.tgz':'OFL-1.1',
+  'earcut-3.0.1.tgz':'ISC','webrtc-adapter-9.0.1.tgz':'BSD-3-Clause',
+  'peerjs-js-binarypack-2.1.0.tgz':'MIT','sdp-3.2.0.tgz':'MIT','eventemitter3-4.0.7.tgz':'MIT'
+}
+const code=['index.html',...['index.html','style.css','app.js','athlete.js','engine.js','view.js','icons.js','rooms.js'].map(x=>'dist/'+x)]
+const root=['.git','.github','.nojekyll','README.md','AGENTS.md','PLAN.md','RIGHTS.md','dist','index.html','assets.json','rights.mjs','test.mjs','scene-test.mjs','package.json']
+const policy=/\b(?:fifa|madden|nfl|nba|uefa|adidas|nike|ea\s*sports|2k2\d|ea\s*fc)\b|(?:https?|wss?):\/\/|data:[\w+-]+\/|["'(]\/\/|[A-Za-z0-9+/]{900}/i
+const csp="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self' https://0.peerjs.com wss://0.peerjs.com; object-src 'none'; base-uri 'none'; form-action 'none'"
+
+function verifyFile(name,bytes,entry=files[name]){
+  assert(entry?.source?.trim() && entry.license,'Missing origin or license for '+name)
+  assert.equal(digest(bytes),entry.sha256,'Unreviewed bytes in '+name)
+  if(entry.license==='project'){
+    assert(/^(hero[012]|card[012]|team[012]|indoor|outdoor)\.webp$/.test(name))
+    assert(bytes.subarray(0,4).toString()==='RIFF' && bytes.subarray(8,12).toString()==='WEBP')
+  }else{
+    assert.equal(required[entry.source],entry.license,'Unexpected license for '+name)
+    assert(entry.upstream.startsWith('package/'))
+    assert(name===entry.source+'.LICENSE.txt'?/^package\/LICENSE(\.md)?$/.test(entry.upstream):entry.upstream.endsWith('/'+name))
+  }
+}
+function verifyPackages(inventory){
+  assert.deepEqual(Object.keys(packages).sort(),Object.keys(required).sort())
+  for(const [archive,license] of Object.entries(required)){
+    const pkg=packages[archive],notice=inventory[archive+'.LICENSE.txt']
+    assert.equal(pkg.license,license)
+    assert(/^[a-f0-9]{64}$/.test(pkg.sha256))
+    assert(notice?.source===archive && notice.license===license,'Missing notice for '+archive)
+  }
+}
+verifyPackages(files)
+assert.deepEqual(readdirSync(dir).sort(),Object.keys(files).sort(),'Asset inventory changed')
+assert.deepEqual(readdirSync('dist').sort(),['assets',...code.slice(1).map(x=>x.slice(5))].sort())
+for(const path of readdirSync('.'))assert(root.includes(path),'Review new top-level file '+path)
+for(const path of ['dist','dist/assets'])assert(lstatSync(path).isDirectory())
+let size=0
+for(const path of [...code,...Object.keys(files).map(x=>dir+x)]){
+  const stat=lstatSync(path)
+  assert(stat.isFile(),path+' must be a regular file')
+  size+=stat.size
+  if(path.startsWith(dir))verifyFile(path.slice(dir.length),read(path))
+  else{
+    const source=read(path,'utf8')
+    if(path==='dist/index.html')assert(source.includes('<meta http-equiv="Content-Security-Policy" content="'+csp+'">'),'Check loading policy')
+    assert.doesNotMatch(path==='dist/index.html'?source.replace(csp,''):source,policy,path)
+  }
+}
+const pkg=JSON.parse(read('package.json'))
+for(const key of ['dependencies','devDependencies','optionalDependencies','peerDependencies'])
+  assert(!Object.keys(pkg[key]||{}).length,'Review package changes')
+assert(read('RIGHTS.md','utf8').includes('Approved inventory SHA-256 `'+digest(manifest)+'`'),'Review and document the exact asset inventory in RIGHTS.md')
+assert(size<=6*1024*1024,'Game exceeds 6 MiB')
+
+// Exercise the rejection paths as well as the current release.
+assert.throws(()=>verifyFile('extra.mp3',Buffer.alloc(0)))
+assert.throws(()=>verifyFile('hero0.webp',Buffer.from('changed')))
+assert.throws(()=>verifyFile('peerjs.min.js',read(dir+'peerjs.min.js'),{...files['peerjs.min.js'],license:'project'}))
+assert.throws(()=>verifyPackages({...files,'earcut-3.0.1.tgz.LICENSE.txt':null}))
+assert(policy.test('https://example.org/music.mp3') && policy.test('FIFA'))
+console.log(Object.keys(files).length+' assets checked, '+Object.keys(packages).length+' notices, '+size+' bytes in game files')

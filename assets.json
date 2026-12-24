@@ -1,0 +1,190 @@
+{
+  "files": {
+    "anton-latin-400-normal.woff2": {
+      "license": "OFL-1.1",
+      "sha256": "d0fa07ff63dd60cbc0e2f58e29c802dca2a5ae0276c999f59c6111ab7bbaec3b",
+      "source": "fontsource-anton-5.3.1.tgz",
+      "upstream": "package/files/anton-latin-400-normal.woff2"
+    },
+    "card0.webp": {
+      "license": "project",
+      "sha256": "096093c172be9cbff857652de65397905af8da9c41cf825addba01e7d462a68f",
+      "source": "Generated for PRO ARENA, fictional sports artwork"
+    },
+    "card1.webp": {
+      "license": "project",
+      "sha256": "c7e2e990998268e094ae5c51fe373b4601a597bc80275c9fd6150999d6725d7c",
+      "source": "Cropped for this game from hero1.webp, generated fictional artwork"
+    },
+    "card2.webp": {
+      "license": "project",
+      "sha256": "08467bf7ec934ad2d3ac7d9f6d299911b3bd851b6a834a37e361f667e45089e3",
+      "source": "Cropped for this game from hero2.webp, generated fictional artwork"
+    },
+    "earcut-3.0.1.tgz.LICENSE.txt": {
+      "license": "ISC",
+      "sha256": "324139c19d87af03fda38afea1590e00ca354c4159bdb2ae9e9cec070cfa46a8",
+      "source": "earcut-3.0.1.tgz",
+      "upstream": "package/LICENSE"
+    },
+    "eventemitter3-4.0.7.tgz.LICENSE.txt": {
+      "license": "MIT",
+      "sha256": "3aecc12b1cb28832b5f65ab64291de96568c3f236a74d646281b4491f7bcadbf",
+      "source": "eventemitter3-4.0.7.tgz",
+      "upstream": "package/LICENSE"
+    },
+    "fontsource-anton-5.3.1.tgz.LICENSE.txt": {
+      "license": "OFL-1.1",
+      "sha256": "9267baca92b7a7ce9db6dd9e6cc32c9fe3ddf1ac96e421d5f87c5746b9089d6a",
+      "source": "fontsource-anton-5.3.1.tgz",
+      "upstream": "package/LICENSE"
+    },
+    "fontsource-variable-inter-5.3.2.tgz.LICENSE.txt": {
+      "license": "OFL-1.1",
+      "sha256": "3b0a5fca3d17942cde889069889dedbbbd075e9b599968c82a95f4d944e9b345",
+      "source": "fontsource-variable-inter-5.3.2.tgz",
+      "upstream": "package/LICENSE"
+    },
+    "hero0.webp": {
+      "license": "project",
+      "sha256": "848510092eba44fa63d46d0966cb65ec30d440cf69839a03ae76ab61db411729",
+      "source": "Generated for PRO ARENA, fictional sports artwork"
+    },
+    "hero1.webp": {
+      "license": "project",
+      "sha256": "84f173ed0778a63c6fdbb35bf97a60e872fb99f8fa48f910acc17d9f27b2f9f7",
+      "source": "Generated for PRO ARENA, fictional sports artwork"
+    },
+    "hero2.webp": {
+      "license": "project",
+      "sha256": "31f8ba3988854880481af6670388b6dc3c4a33163dde35820d6bea74447a69dc",
+      "source": "Generated for PRO ARENA, fictional sports artwork"
+    },
+    "indoor.webp": {
+      "license": "project",
+      "sha256": "e69e4da7a290f717f2d0406881a373d9fd58e601f5ff6344e1d2a532adb2dee8",
+      "source": "Generated for PRO ARENA, fictional sports artwork"
+    },
+    "inter-latin-wght-normal.woff2": {
+      "license": "OFL-1.1",
+      "sha256": "7607354f1c7c3affaa83d5efbc70b35528d5f4a9d2976f5537c21a5ffc9caa90",
+      "source": "fontsource-variable-inter-5.3.2.tgz",
+      "upstream": "package/files/inter-latin-wght-normal.woff2"
+    },
+    "outdoor.webp": {
+      "license": "project",
+      "sha256": "92875cc4b1d5304d730b57e94629eb35fe3d6a70b080b4a9e3ca448c1b81f806",
+      "source": "Generated for PRO ARENA, fictional sports artwork"
+    },
+    "peerjs-1.5.5.tgz.LICENSE.txt": {
+      "license": "MIT",
+      "sha256": "9407807dba7f47a79bfb3ac55759d63d77c9371ebd0616d5a093e97d3e810397",
+      "source": "peerjs-1.5.5.tgz",
+      "upstream": "package/LICENSE"
+    },
+    "peerjs-js-binarypack-2.1.0.tgz.LICENSE.txt": {
+      "license": "MIT",
+      "sha256": "9517e6f46b30231a62407f94a8c7adf8b4d14038c01807cd769f1d4de5911ba4",
+      "source": "peerjs-js-binarypack-2.1.0.tgz",
+      "upstream": "package/LICENSE"
+    },
+    "peerjs.min.js": {
+      "license": "MIT",
+      "sha256": "7604d8c31bec4f134b0d15c2d80b1d095ea18af005354f439f14291fcd7b4168",
+      "source": "peerjs-1.5.5.tgz",
+      "upstream": "package/dist/peerjs.min.js"
+    },
+    "sdp-3.2.0.tgz.LICENSE.txt": {
+      "license": "MIT",
+      "sha256": "798e82590af6a84bfbde3d6bb0fb9162c519edf16122404fea00acefdc55cbd9",
+      "source": "sdp-3.2.0.tgz",
+      "upstream": "package/LICENSE"
+    },
+    "team0.webp": {
+      "license": "project",
+      "sha256": "56b4952e47b93740df1cde99c0339a88c531e6a5cc841370ad598ed8ed837f15",
+      "source": "Project athlete renderer"
+    },
+    "team1.webp": {
+      "license": "project",
+      "sha256": "f2ffe7ef6df06bcabf207acc4851a747248f17a4ae5bbd8dd9fc8e39babe2cd3",
+      "source": "Project athlete renderer"
+    },
+    "team2.webp": {
+      "license": "project",
+      "sha256": "5eddd7f178641d1c62182d4c2e0ec1e4b37423b15da471d3710459bf73cbbaf3",
+      "source": "Project athlete renderer"
+    },
+    "three-0.175.0.tgz.LICENSE.txt": {
+      "license": "MIT",
+      "sha256": "bfe119ea4fd413f5f7ca3fcd63adb0c4a073ed39daa2fe7d3e6b769e21272601",
+      "source": "three-0.175.0.tgz",
+      "upstream": "package/LICENSE"
+    },
+    "three.core.min.js": {
+      "license": "MIT",
+      "sha256": "a3287536357b580f226ff2522aa3be77e8f7da3a3d945543a900c4ec4eacab80",
+      "source": "three-0.175.0.tgz",
+      "upstream": "package/build/three.core.min.js"
+    },
+    "three.module.min.js": {
+      "license": "MIT",
+      "sha256": "c1157dbb008db918a784b2aaca98f8e6c41453f203a8bc15c2f21ab5f4c5e98f",
+      "source": "three-0.175.0.tgz",
+      "upstream": "package/build/three.module.min.js"
+    },
+    "webrtc-adapter-9.0.1.tgz.LICENSE.txt": {
+      "license": "BSD-3-Clause",
+      "sha256": "00a46c6cfc219593b97586398b477e188391556e70487225d3ff9d60ccda6dce",
+      "source": "webrtc-adapter-9.0.1.tgz",
+      "upstream": "package/LICENSE.md"
+    }
+  },
+  "packages": {
+    "earcut-3.0.1.tgz": {
+      "license": "ISC",
+      "package": "earcut@3.0.1",
+      "sha256": "8853976353f7b8fa90e56c30290ee9c6046092b66e911182ff64a383209917fd"
+    },
+    "eventemitter3-4.0.7.tgz": {
+      "license": "MIT",
+      "package": "eventemitter3@4.0.7",
+      "sha256": "703cdecfa6951d9ad258f615ab96895750add3cb2d95e3727837b78709975de8"
+    },
+    "fontsource-anton-5.3.1.tgz": {
+      "license": "OFL-1.1",
+      "package": "@fontsource/anton@5.3.1",
+      "sha256": "ace4b74a72ace154f9e6a661ccfce76d218770b062542da609ad87fc76f5c087"
+    },
+    "fontsource-variable-inter-5.3.2.tgz": {
+      "license": "OFL-1.1",
+      "package": "@fontsource-variable/inter@5.3.2",
+      "sha256": "3f4591ec7f7cf1763ce7afb6dc8c4c351ae7c942f18ec344491acb231b27a409"
+    },
+    "peerjs-1.5.5.tgz": {
+      "license": "MIT",
+      "package": "peerjs@1.5.5",
+      "sha256": "6fa731967a78df79e6f6a94b5e4339765e2eebadd911b3d981c9606d0a8903d0"
+    },
+    "peerjs-js-binarypack-2.1.0.tgz": {
+      "license": "MIT",
+      "package": "peerjs-js-binarypack@2.1.0",
+      "sha256": "9bb45c6209600184ede5844fe9d24ced4cac633d913f18abafdf33b8821d18d8"
+    },
+    "sdp-3.2.0.tgz": {
+      "license": "MIT",
+      "package": "sdp@3.2.0",
+      "sha256": "9247f994658fea4d6660856a9c4bc98d6ffa71fccc45daa78522edc5671a98e0"
+    },
+    "three-0.175.0.tgz": {
+      "license": "MIT",
+      "package": "three@0.175.0",
+      "sha256": "44d1b679ef9034057d9a1e43b6aa7e1af76397b5d31a128233c6f94b5619c67a"
+    },
+    "webrtc-adapter-9.0.1.tgz": {
+      "license": "BSD-3-Clause",
+      "package": "webrtc-adapter@9.0.1",
+      "sha256": "a129a9ffe714e23a281dc476ea083ad54471f8047f28b93d7fc4fa41165f62d3"
+    }
+  }
+}
