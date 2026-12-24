@@ -81,7 +81,7 @@ for ob in [head,*eyes,*lash]:
         tones=[result['tone'][off+j] for j in f.vertices]
         f.material_index=max(set(tones),key=tones.count)
     off+=len(ob.data.vertices)
-scene.render.engine='CYCLES';scene.cycles.samples=24;scene.cycles.use_denoising=True
+scene.render.engine='CYCLES';scene.cycles.samples=48;scene.cycles.use_denoising=False
 scene.world=bpy.data.worlds.new('Soft gray studio');scene.world.use_nodes=True
 scene.world.node_tree.nodes.get('Background').inputs[0].default_value=(.13,.16,.21,1)
 scene.world.node_tree.nodes.get('Background').inputs[1].default_value=.6

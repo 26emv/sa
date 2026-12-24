@@ -2,7 +2,7 @@ name: Blender asset rendering
 on:
   push:
     branches: [blender-visuals]
-    paths: ['.github/blender/**', '.github/workflows/blender-render.yml']
+    paths: ['.github/blender/render.py', '.github/blender/pose.mjs', '.github/blender/head.py', '.github/workflows/blender-render.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -12,7 +12,7 @@ concurrency:
 jobs:
   render:
     runs-on: ubuntu-24.04
-    timeout-minutes: 12
+    timeout-minutes: 18
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
@@ -22,6 +22,17 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install --no-install-recommends -y blender webp
           blender --version
+      - name: Verify and render CC0 anatomical head
+        run: |
+          mkdir -p "$RUNNER_TEMP/head"
+          cd "$RUNNER_TEMP/head"
+          curl --fail --retry 2 -L 'https://raw.githubusercontent.com/makehumancommunity/makehuman/a8bc2d54ff0ac92e78ff71431b1023eda42bf482/makehuman/data/3dobjs/base.obj' -o base.obj
+          curl --fail --retry 2 -L 'https://raw.githubusercontent.com/makehumancommunity/makehuman/a8bc2d54ff0ac92e78ff71431b1023eda42bf482/LICENSE.md' -o original-license.md
+          echo 'edd99571ca62698f78c943fd4fffb159a413c315fa0d4819d3cec5cadaf8b4f1  original-license.md' | sha256sum -c
+          blender -b -t 6 --python-exit-code 1 --python "$GITHUB_WORKSPACE/.github/blender/head.py" -- "$RUNNER_TEMP/head"
+          cp player-head.js "$GITHUB_WORKSPACE/dist/assets/player-head.js"
+          sha256sum player-head.js
+          cwebp -quiet -q 82 head-preview.png -o head-preview.webp
       - name: Render original physical materials
         run: |
           mkdir -p "$RUNNER_TEMP/rendered"
@@ -39,14 +50,20 @@ jobs:
           path: |
             ${{ runner.temp }}/rendered/*.webp
             ${{ runner.temp }}/rendered/*.blend
+            ${{ runner.temp }}/head/player-head.js
+            ${{ runner.temp }}/head/head-preview.webp
+            ${{ runner.temp }}/head/head-review.blend
           retention-days: 14
       - name: Provide reviewed runtime texture bytes for release
         run: |
           cd "$RUNNER_TEMP/rendered"
           python3 - <<'PY'
-          import base64
+          import base64,zlib
           from pathlib import Path
-          for path in [Path('turf.webp'),Path('weave.webp')]:
+          for path in [Path('turf.webp'),Path('weave.webp'),Path('turf-preview.webp'),Path('athletes-preview.webp'),Path('../head/head-preview.webp')]:
               for i,line in enumerate(range(0,path.stat().st_size,3072)):
                   print('ARENA-ASSET',path.name,i,base64.b64encode(path.read_bytes()[line:line+3072]).decode())
+          data=zlib.compress(Path('../head/player-head.js').read_bytes(),9)
+          for i,line in enumerate(range(0,len(data),3072)):
+              print('ARENA-HEAD',i,base64.b64encode(data[line:line+3072]).decode())
           PY
