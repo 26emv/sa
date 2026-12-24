@@ -23,6 +23,7 @@ export function athlete(scene,p,i,s,weave=null){
  const hair=i%4===2?'#492d1d':'#201817',boot=['#f0f3f2','#ee5d16','#e2ff40','#151a27','#56e5f7'][i%5]
  const root=new T.Group();scene.add(root)
  const bones=[],rest=[],positions=[],norm=[],color=[],indices=[],weights=[],joints=[],uv=[]
+ const bodyParts=[];let bodyStart=-1
  function bone(parent,x,y,z=0){
   let b=new T.Bone(),v=new T.Vector3(x,y,z);b.position.copy(v)
   if(parent!==null){b.position.sub(rest[parent]);bones[parent].add(b)}
@@ -70,7 +71,7 @@ export function athlete(scene,p,i,s,weave=null){
  const trunk=[[.985,.154,.116,0,0,.65],[1.006,.179,.124],[1.04,.173,.126],[1.064,.177,.12],[1.11,.16,.112],[1.16,.159,.115],[1.21,.171,.12],[1.28,.189,.128],[1.35,.209,.136,0,.006],[1.405,.221,.143,0,.009],[1.45,.226,.138],[1.49,.222,.128],[1.51,.204,.115],[1.53,.164,.104],[1.547,.112,.094],[1.558,.081,.08],[1.559,.054,.055]]
  if(s!==0)loft(trunk.map(([y,x,z,...a])=>[y,x*width,z*width,...a]),(y,dx,dz)=>y>1.546||y>1.48&&abs(dx)>.85?trim:kit,chest,32,'kit')
  const neck=y=>blend(spine,head,(y-1.52)/.12)
- if(s!==0)loft(s===0?[[1.52,.083,.08,0,0,.62],[1.57,.064,.068],[1.61,.062,.069,0,.006]]:[[1.52,.083,.08,0,0,.62],[1.57,.068,.072],[1.62,.062,.069,0,.006,.62],[1.665,.072,.075,0,.01]],skin,neck)
+ loft(s===0?[[1.52,.078,.072,0,-.014],[1.55,.068,.065,0,-.021],[1.58,.060,.062,0,-.026],[1.609,.057,.061,0,-.025],[1.628,.046,.050,0,-.025]]:[[1.52,.083,.08,0,0,.62],[1.57,.068,.072],[1.62,.062,.069,0,.006,.62],[1.665,.072,.075,0,.01]],skin,neck)
  if(s===0){
   const start=positions.length/3,baseSkin=new T.Color(skin)
   for(let k=0;k<HEAD.tone.length;k++){
@@ -139,6 +140,7 @@ export function athlete(scene,p,i,s,weave=null){
  }
  if(s===0){
   const start=positions.length/3,base=new T.Color(),palette=[skin,kit,kit,trim,pants,kit,boot,'#22242a']
+  bodyStart=start
   for(let k=0;k<BODY.c.length;k++){
    const x=BODY.p[k*3]*.0001,y=BODY.p[k*3+1]*.0001,z=BODY.p[k*3+2]*.0001,tone=BODY.c[k]
    positions.push(x,y,z)
@@ -155,6 +157,8 @@ export function athlete(scene,p,i,s,weave=null){
    }
    color.push(base.r,base.g,base.b)
    const b=BODY.b[k],w=BODY.w[k]/255
+   const arm=j=>[3,4,5,9,10,11].includes(j)
+   bodyParts.push(1+((arm(b>>4)?1-w:0)+(arm(b&15)?w:0)))
    joints.push(b>>4,b&15,0,0);weights.push(1-w,w,0,0)
    if(tone===1){let u=.25+Math.atan2(x,z)/tau;uv.push(u<0?u+1:u,clamp((y-.97)/.6))}
    else uv.push(.01,.01)
@@ -164,6 +168,7 @@ export function athlete(scene,p,i,s,weave=null){
  const geometry=new T.BufferGeometry()
  for(let [k,v,n] of [['position',positions,3],['color',color,3],['skinWeight',weights,4],['skinIndex',joints,4],['uv',uv,2]])geometry.setAttribute(k,k==='skinIndex'?new T.Uint16BufferAttribute(v,n):new T.Float32BufferAttribute(v,n))
  geometry.setIndex(indices);geometry.computeVertexNormals()
+ if(s===0){const part=new Float32Array(positions.length/3);part.set(bodyParts,bodyStart);geometry.setAttribute('bodyPart',new T.BufferAttribute(part,1))}
  let atlas=uniform(i,[10,7,12,4,1,9,21,14,8,3][i],s)
  const material=new T.MeshStandardMaterial({vertexColors:true,roughness:s===0?.81:.76,map:atlas,bumpMap:weave,bumpScale:weave?.007:0})
  // Smooth duplicated seam normals so UV splits do not leave dark seams on the face or clothing.
@@ -182,7 +187,39 @@ export function athlete(scene,p,i,s,weave=null){
   }
  }
 
- material.onBeforeCompile=shader=>{shader.fragmentShader=shader.fragmentShader.replace('#include <color_fragment>','diffuseColor.rgb = mix(vColor.rgb, vec3(0.96), 1.0-diffuseColor.r);')}
+ material.customProgramCacheKey=()=>s===0?'arena-soccer-tailored-v1':'arena-legacy-kit'
+ material.onBeforeCompile=shader=>{
+  if(s!==0){shader.fragmentShader=shader.fragmentShader.replace('#include <color_fragment>','diffuseColor.rgb = mix(vColor.rgb, vec3(0.96), 1.0-diffuseColor.r);');return}
+  Object.assign(shader.uniforms,{kitColor:{value:new T.Color(kit)},trimColor:{value:new T.Color(trim)},shortsColor:{value:new T.Color(pants)},skinColor:{value:new T.Color(skin)},bootColor:{value:new T.Color(boot)},keeperKit:{value:keeper?1:0},redKit:{value:p.team?1:0}})
+  shader.vertexShader='attribute float bodyPart; varying float vBody; varying vec3 vBind;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvBody=bodyPart; vBind=position;')
+  shader.fragmentShader='varying float vBody; varying vec3 vBind; uniform vec3 kitColor, trimColor, shortsColor, skinColor, bootColor; uniform float keeperKit, redKit;\n'+shader.fragmentShader.replace('#include <color_fragment>',`
+   vec3 pigment=vColor.rgb;
+   if(vBody>.5){
+    float y=vBind.y;
+    bool arm=vBody>1.5;
+    bool cloth=false;
+    if(arm){
+     pigment=skinColor;
+     if(y>1.29){pigment=kitColor;cloth=true;}
+     else if(y>1.255){pigment=trimColor;cloth=true;}
+     else if(keeperKit>.5&&y<.925&&y>.68){pigment=trimColor;}
+    }else if(y>1.555){pigment=skinColor;}
+    else if(y>1.531){pigment=trimColor;cloth=true;}
+    else if(y>.98){pigment=kitColor;cloth=true;
+     if(redKit>.5&&vBind.z>.025&&y>1.41+vBind.x*.14&&y<1.427+vBind.x*.14)pigment=vec3(.81,.56,.48);}
+    else if(y>.686){pigment=shortsColor;cloth=true;}
+    else if(y>.515){pigment=skinColor;}
+    else if(y>.485){pigment=trimColor;cloth=true;}
+    else if(y>.132){pigment=kitColor;cloth=true;}
+    else if(y>.029){pigment=bootColor;
+     if(y<.048)pigment=mix(pigment,vec3(.025,.028,.038),.35);}
+    else pigment=vec3(.017,.019,.024);
+    if(cloth)pigment*=.95+.035*sin(vBind.x*81.+y*56.)+.021*sin(vBind.z*113.+y*31.);
+   }
+   diffuseColor.rgb=mix(pigment,vec3(.96),1.-diffuseColor.r);
+  `);
+ }
+
  const mesh=new T.SkinnedMesh(geometry,material);mesh.add(bones[0]);root.add(mesh);mesh.bind(new T.Skeleton(bones));mesh.frustumCulled=false;mesh.castShadow=true;mesh.receiveShadow=true
  if(!s)mesh.scale.set([1.02,.94,1.065,.985,1.036][i%5],[1.012,.955,1.047,.986,1.024][i%5],[1.02,.96,1.035,.98,1.012][i%5])
  else mesh.scale.setScalar((hoops?1.071:1)*[1,.983,1.035,.994,1.02][i%5])

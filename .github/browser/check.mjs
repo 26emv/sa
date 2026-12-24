@@ -61,6 +61,10 @@ async function play(touch,flat){
     const canvas=page.locator('#arena canvas')
     assert(await canvas.evaluate((el,flat)=>!!el.getContext(flat?'2d':'webgl2'),flat))
     const before=await page.locator('#camera').innerText()
+    if(!i&&!flat){
+      assert(await page.evaluate(()=>performance.getEntriesByType('resource').some(r=>r.name.endsWith('/assets/player-body.js'))),'Body mesh must load from the reviewed local asset')
+      if(process.env.SHOTS)await page.screenshot({path:process.env.SHOTS+'/Soccer-broadcast'+(touch?'-touch':'')+'.jpg'})
+    }
     if(touch){
       await press(page.locator('#stick'))
       await press(page.locator('#mainAction'))

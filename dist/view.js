@@ -213,7 +213,7 @@ export function createView(el,g,side=0,local=false){
   for(let n=-3;n<=3;n++)box(ball,'#fff9ed',n*.1,.981,0,.042,.039,.25)
  }
  if(s===1)for(let j=0;j<3;j++){let stripe=add(ball,new T.Mesh(new T.TorusGeometry(.994,.029,4,24),mat('#391b0c')),0,0,0);stripe.rotation.set(j===1?pi/2:0,j===2?pi/2:0,0)}
- ball.scale.multiplyScalar(s===1?.69:s===2?.68:.68);ball.castShadow=true;shadow.scale.multiplyScalar(.68)
+ ball.scale.multiplyScalar(s===1?.69:s===2?.68:.52);ball.castShadow=true;shadow.scale.multiplyScalar(s===0?.52:.68)
  let target=s===2?box(scene,'#ffd52a',0,.035,0,.11,.04,W*2):null
  const animateFans=s===0?terraces(scene,seating,add,mw,mh):null
  const drive=side?-1:1,labels=s===0?['Broadcast','Pitchside','Wide','End line','Tactical']:['Broadcast','Close','Wide',s===1?'Baseline':'Quarterback']
@@ -232,15 +232,21 @@ export function createView(el,g,side=0,local=false){
  let owner=g.p[g.o],tx=b.x,tz=b.z,ty=b.y
  if(owner){
   const {root}=models[g.o],yaw=root.rotation.y,sc=Math.sin(yaw),cc=Math.cos(yaw)
-  let forward=s===0?.45+.21*Math.abs(Math.sin(owner.stride)):s===1?.33:.185,lateral=s===0?.115:s===1?.36:.22
+  let forward=s===0?.37+.15*Math.abs(Math.sin(owner.stride)):s===1?.33:.185,lateral=s===0?.115:s===1?.36:.22
   if(s===1&&owner.charge){forward=.32;lateral=.04}
   if(s===2&&g.ready>0){forward=.26;lateral=.09}
   tx=root.position.x+sc*forward+cc*lateral;tz=root.position.z+cc*forward-sc*lateral
-  ty=s===0?.145:s===2?1.23:owner.charge>0?1.6+.4*Math.min(owner.charge*3,1):.15+Math.abs(Math.sin(g.tick*8))*1.02
+  ty=s===0?.112:s===2?1.23:owner.charge>0?1.6+.4*Math.min(owner.charge*3,1):.15+Math.abs(Math.sin(g.tick*8))*1.02
  }
  let ease=Math.hypot(bx-tx,bz-tz)>4||g.wait>0?1:1-Math.exp(-(owner?39:70)*dt)
+ const oldX=bx,oldZ=bz
  bx+=(tx-bx)*ease;bz+=(tz-bz)*ease;by+=(ty-by)*ease
- ball.position.set(bx,by,bz);if(s!==2)ball.rotation.set(bz*5,0,-bx*5);else ball.rotation.y=owner?Math.PI/2+owner.dir:g.tick*5
+ ball.position.set(bx,by,bz)
+ if(s===0){
+  const dx=bx-oldX,dz=bz-oldZ,d=Math.hypot(dx,dz)
+  if(d>.0001&&d<1.2&&g.wait<=0)ball.rotateOnWorldAxis(new T.Vector3(dz/d,0,-dx/d),Math.min(1.6,d/.112)*(by>.18?.58:1))
+ }else if(s===1)ball.rotation.set(bz*5,0,-bx*5)
+ else ball.rotation.y=owner?Math.PI/2+owner.dir:g.tick*5
  shadow.position.set(bx,.03,bz)
  if(target){target.position.x=g.target;scrimmage.position.x=g.spot;scrimmage.visible=g.ready>0}
  for(let {d,pieces} of fixtures)for(let piece of pieces)piece.visible=!(mode===3&&d!==drive&&d*bx<L-3)
@@ -254,7 +260,7 @@ export function createView(el,g,side=0,local=false){
  }
  let portrait=w/h<1,pan=1-Math.exp(-(g.flight?10:6.8)*dt),wide=mode===2
  zoom+=([s===0?1.26:1,.73,1.64,1,1.72][mode]-zoom)*(1-Math.exp(-5*dt))
- let dist=(s===1?14:s===2?21:18)*zoom*(portrait?1.35:1)
+ let dist=(s===1?14:s===2?21:18)*zoom*(portrait?(s===0&&mode===0?1.58:1.35):1)
  let lookX=bx+(owner?.vx||0)*.15,lookZ=bz+(owner?.vz||0)*.12
  if(mode===3&&s===1&&g.team===side)lookX+=drive*Math.min(1.75,(L-drive*bx)*.11)
  const limit=Math.max(L*.35,L-dist*.19*Math.min(w/h,2))
@@ -275,6 +281,7 @@ export function createView(el,g,side=0,local=false){
  for(let section of seating){
   const hide=section.axis?camera.position.x*section.d>mw-1:camera.position.z*section.d>mh-1
   if(section.fans)section.fans.visible=!hide
+  if(section.seats)section.seats.visible=!hide
   section.tread.visible=section.wall.visible=!hide
  }
  r.render(scene,camera)
@@ -352,25 +359,39 @@ function terraces(scene,sections,add,L,W){
     float a=part.y*up*(2.64+.32*sin(phase*2.));
     transformed.xy=mat2(cos(a),sin(a),-sin(a),cos(a))*(position.xy-vec2(.21*part.y,1.31))+vec2(.21*part.y,1.31);
    }
-   transformed.x+=.048*sin(phase)*position.y;
-   transformed.y+=.022*sin(phase*2.)+up*.14*abs(sin(phase));
+   // Supporters are mostly seated, with independent stand-and-cheer transitions.
+   float sit=smoothstep(.21,.66,fract(seed*12.53))*(1.-smoothstep(.12,.70,cheer))*(1.-up*.8);
+   float lower=clamp(position.y/.92,0.,1.);
+   transformed.y-=sit*.39*lower;
+   transformed.z+=sit*.19*sin(lower*3.14159);
+   transformed.x+=.035*sin(phase)*position.y;
+   transformed.y+=.014*sin(phase*2.)+up*.105*abs(sin(phase));
+
    if(part.x>.5)vColor.xyz=part.x<1.5?mix(vec3(.14,.06,.033),vec3(.83,.47,.29),fract(seed*9.)):part.x<2.5?vec3(.031,.019,.015):vec3(.035,.05,.08);
   `)
  }
- const colors=[0x315ba8,0xb62940,0xe7e5da,0x283348,0x476392,0x842537,0xcc9224,0x151923]
+ const colors=[0x294979,0x8f233b,0xcec8bd,0x293344,0x4d6c82,0x602635,0x947033,0x171c21,0x38453f,0x54535b,0x2b3b50]
+ const seatGeometry=new T.BoxGeometry(.51,.42,.09),seatMaterial=new T.MeshLambertMaterial({color:0x273c56})
+ let seed=296781;const rand=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296)
+
  for(const section of sections){
   const {axis,d,tier}=section,rows=5,span=(axis?W:L)+(tier+.4)*3.85,n=Math.floor(span*2/(.65+tier*.07))
-  const fans=new T.InstancedMesh(geo,mat,n*rows),pose=new T.Object3D()
+  const fans=new T.InstancedMesh(geo,mat,n*rows),seats=new T.InstancedMesh(seatGeometry,seatMaterial,n*rows),pose=new T.Object3D()
   for(let i=0;i<n*rows;i++){
    const row=Math.floor(i/n),x=(i%n-(n-1)/2)*(.65+tier*.07),depth=(axis?L:W)+tier*3.85+row*.60
    pose.position.set(axis?d*depth:x,tier*5.66+row*1.12+.85,axis?x:d*depth)
-   pose.rotation.y=section.wall.rotation.y+(Math.random()-.5)*.5
-   pose.scale.set(.96,.88+Math.random()*.2,.95)
-   if(i%n%25===0)pose.scale.setScalar(.001)
+   const empty=i%n%25===0||rand()<.045
+   const ax=pose.position.x,ay=pose.position.y,az=pose.position.z
+   pose.rotation.y=section.wall.rotation.y;pose.position.set(ax+(axis?d*.23:0),ay+.55,az+(axis?0:d*.23));pose.scale.setScalar(i%n%25===0?.001:1)
+   pose.updateMatrix();seats.setMatrixAt(i,pose.matrix)
+   pose.position.set(ax,ay,az);pose.rotation.y=section.wall.rotation.y+(rand()-.5)*.46
+   pose.scale.set(.86+rand()*.16,.84+rand()*.21,.90+rand()*.10)
+   if(empty)pose.scale.setScalar(.001)
    pose.updateMatrix();fans.setMatrixAt(i,pose.matrix)
-   fans.setColorAt(i,new T.Color(colors[Math.floor(Math.random()*colors.length)]).multiplyScalar(.55+Math.random()*.45))
+   fans.setColorAt(i,new T.Color(colors[Math.floor(rand()*colors.length)]).multiplyScalar(.54+rand()*.46))
+
   }
-  section.fans=fans;scene.add(fans)
+  section.fans=fans;section.seats=seats;scene.add(seats,fans)
  }
  let goals=0
  return (g,dt)=>{

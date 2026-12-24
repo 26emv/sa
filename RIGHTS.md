@@ -2,7 +2,21 @@
 
 The release target is original game content and permitted redistribution of the listed third-party files. A match against this inventory verifies bytes. It cannot decide ownership, similarity, trademark clearance, consent or whether an image resembles a real person. “Project” is a provenance category for this build. It makes no claim of exclusive copyright in generated images.
 
-Approved inventory SHA-256 `b347a30e90c2221b785033f7728f7950b7aa8c7ca86acf6a5115ced0d63e36a3`
+Approved inventory SHA-256 `43df6b261e99a1b796017c7a24a77d801e5bde13ecba550ca5439c542f2e0ef5`
+
+## Clothed body and movement update (2026-12-24)
+
+Reviewed [Blender Actions run 51682310096](https://github.com/26emv/sa/actions/runs/51682310096)
+and the actual evaluated game rig. The new body is the CC0 MakeHuman helper garment shell
+and cropped anatomical hands, reshaped and retargeted to PRO ARENA's existing independent
+skeleton. No unclothed torso or branded clothing is exported. The same pinned source,
+hash and license notice apply. The 12,289-vertex body is deliberately budgeted for browser
+rendering. The inspection render showed rough garment color boundaries and a neck seam;
+the interactive model now uses height-based fabric boundaries and a blended neck.
+The test also checks soccer ankle placement. The original soccer ball is resized to
+approximately regulation diameter and rolls according to its movement. Crowd spectators
+retain stylized 3D geometry with independent seated and cheering behavior.
+This is not motion capture or live-action-quality character art.
 
 ## Blender visual update (2026-12-24)
 
