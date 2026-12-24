@@ -1,0 +1,52 @@
+name: Blender asset rendering
+on:
+  push:
+    branches: [blender-visuals]
+    paths: ['.github/blender/**', '.github/workflows/blender-render.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: blender-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  render:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - name: Install distribution-verified Blender and WebP encoder
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install --no-install-recommends -y blender webp
+          blender --version
+      - name: Render original physical materials
+        run: |
+          mkdir -p "$RUNNER_TEMP/rendered"
+          node .github/blender/pose.mjs "$RUNNER_TEMP/rendered/pose.json"
+          blender -b -t 6 --python-exit-code 1 --python .github/blender/render.py -- "$RUNNER_TEMP/rendered"
+          cwebp -quiet -q 85 "$RUNNER_TEMP/rendered/turf.png" -o "$RUNNER_TEMP/rendered/turf.webp"
+          cwebp -quiet -lossless "$RUNNER_TEMP/rendered/weave.png" -o "$RUNNER_TEMP/rendered/weave.webp"
+          cwebp -quiet -q 82 "$RUNNER_TEMP/rendered/turf-preview.png" -o "$RUNNER_TEMP/rendered/turf-preview.webp"
+          cwebp -quiet -q 84 "$RUNNER_TEMP/rendered/athletes-preview.png" -o "$RUNNER_TEMP/rendered/athletes-preview.webp"
+          ls -lh "$RUNNER_TEMP/rendered/"*.webp
+          sha256sum "$RUNNER_TEMP/rendered/"*.webp
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: original-blender-materials
+          path: |
+            ${{ runner.temp }}/rendered/*.webp
+            ${{ runner.temp }}/rendered/*.blend
+          retention-days: 14
+      - name: Provide reviewed runtime texture bytes for release
+        run: |
+          cd "$RUNNER_TEMP/rendered"
+          python3 - <<'PY'
+          import base64
+          from pathlib import Path
+          for path in [Path('turf.webp'),Path('weave.webp')]:
+              for i,line in enumerate(range(0,path.stat().st_size,3072)):
+                  print('ARENA-ASSET',path.name,i,base64.b64encode(path.read_bytes()[line:line+3072]).decode())
+          PY
