@@ -1,7 +1,7 @@
 import {icon} from './icons.js'
 import {sports,counts,match,step} from './engine.js'
 import {createView} from './view.js'
-import {room} from './rooms.js'
+import {room,validSnapshot} from './rooms.js'
 const $=id=>document.getElementById(id),modal=$('modal'),levels=['Rookie','Pro','All-Star'],settings={time:180,level:1,sound:true,name:'Guest',history:[],cups:[null,null,null],trophies:[0,0,0]}
 try{Object.assign(settings,JSON.parse(localStorage.proArena||'{}'))}catch{}
 function save(){try{localStorage.proArena=JSON.stringify(settings)}catch{}}
@@ -52,7 +52,7 @@ $('stats').onclick=()=>{
  let h=settings.history
  open('My Stats','<div class="line">Matches played<b>'+h.length+'</b></div><div class="line">Wins / draws / losses<b>'+[1,0,-1].map(n=>h.filter(m=>Math.sign(m.a-m.b)===n).length).join(' / ')+'</b></div>'+(h.length?'<p>Recent matches</p>'+h.slice(0,10).map(m=>'<div class="line">'+sports[m.s]+' · '+(m.solo?'Solo':'Friends')+'<b>'+m.a+' – '+m.b+'</b></div>').join(''):'<p>Finish a match to see your results here.</p>'),[['Play Now',()=>start()]])
 }
-const rounds=['Quarterfinal','Semifinal','Final'],rivals=['Rovers','Falcons','Titans']
+const rounds=['Quarterfinal','Semifinal','Final'],rivals=levels
 function cup(){
  let c=settings.cups[sport]
  let html='<p>'+sports[sport]+' • '+settings.trophies[sport]+' cups won</p><p>Win three matches to claim the cup. A draw means a replay. A loss ends the run. Progress saves on this device.</p>'
@@ -76,8 +76,14 @@ function connect(code,host){
  if(!m)return
  if(m.quit)return disconnect('Your friend left the match.')
  if(host){if(m.input){let u=m.input;remote={x:Number.isFinite(u.x)?Math.max(-1,Math.min(1,u.x)):0,z:Number.isFinite(u.z)?Math.max(-1,Math.min(1,u.z)):0,action:!!u.action,pass:!!u.pass,run:!!u.run}}return}
- if(m.start&&[0,1,2].includes(m.start.s)){show(m.start.s);start(m.start)}
- if(m.state&&running){g=m.state;if(g.time<=0)finish()}
+ if(m.start&&!running){
+  if(!validSnapshot(m.start,m.start.s))return disconnect('Invalid match. Ask your friend to reload the game.')
+  show(m.start.s);start(m.start)
+ }
+ if(m.state&&running){
+  if(!validSnapshot(m.state,sport))return disconnect('Match data could not be read. Please reconnect.')
+  g=m.state;if(g.time<=0)finish()
+ }
  },msg=>{if($('status'))$('status').textContent=msg},disconnect)
 }
 function disconnect(msg){if(running)cleanup();exitRoom();open('Room closed','<p>'+msg+'</p>',[['Play with friends',friends],['Back to lobby',close]])}

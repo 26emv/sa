@@ -1,0 +1,128 @@
+import {chromium} from 'playwright-core'
+import assert from 'node:assert/strict'
+import {createServer} from 'node:http'
+import {readFile} from 'node:fs/promises'
+import {once} from 'node:events'
+
+const types={js:'text/javascript',html:'text/html',css:'text/css',webp:'image/webp',woff2:'font/woff2',txt:'text/plain'}
+const server=createServer(async (req,res)=>{
+  const path=new URL(req.url,'http://localhost').pathname.replace(/\/$/,'/index.html')
+  if(path==='/favicon.ico')return res.writeHead(204).end()
+  if(!/^\/sa\/(?:index\.html|dist\/(?:assets\/)?[\w.-]+)$/.test(path))return res.writeHead(404).end()
+  try{
+    const data=await readFile(path.slice(4))
+    res.writeHead(200,{'Content-Type':types[path.split('.').pop()]}).end(data)
+  }catch{res.writeHead(404).end()}
+})
+const live=process.argv.includes('--live')
+if(!live)await once(server.listen(0,'127.0.0.1'),'listening')
+const base=live?'https://26emv.github.io/sa/':'http://127.0.0.1:'+server.address().port+'/sa/'
+const browser=await chromium.launch({
+  executablePath:process.env.CHROME || '/usr/bin/google-chrome',
+  args:['--enable-unsafe-swiftshader','--use-angle=swiftshader']
+})
+const errors=[]
+async function pageFor(touch,flat){
+  const page=await browser.newPage({viewport:touch?{width:390,height:844}:{width:960,height:540},hasTouch:touch,isMobile:touch})
+  page.setDefaultTimeout(20000)
+  page.on('pageerror',e=>{errors.push(e.message);console.error(e.message)})
+  page.on('console',e=>{
+    if(e.type()==='error'&&!e.text().includes('favicon'))errors.push(e.text().slice(0,450))
+  })
+  page.on('response',r=>{
+    if(r.url().startsWith(base)&&r.status()>=400)errors.push(r.url()+' '+r.status())
+  })
+  if(flat)await page.addInitScript(()=>{
+    const get=HTMLCanvasElement.prototype.getContext
+    HTMLCanvasElement.prototype.getContext=function(type,...args){
+      return type==='webgl2'?null:get.call(this,type,...args)
+    }
+  })
+  await page.goto(base)
+  await page.waitForURL(base+'dist/')
+  await page.locator('.card').last().waitFor()
+  assert.equal(await page.locator('.card').count(),3)
+  await page.evaluate(()=>document.fonts.ready)
+  assert(await page.evaluate(()=>['Inter','Display'].every(f=>document.fonts.check('20px '+f))))
+  return page
+}
+const button=(page,name)=>page.getByRole('button',{name,exact:true})
+async function play(touch,flat){
+  const page=await pageFor(touch,flat)
+  const press=el=>touch?el.tap():el.click()
+  for(const [i,sport] of ['Soccer','Basketball','Gridiron'].entries()){
+    await press(page.locator('.card').nth(i))
+    assert((await page.locator('#title').innerText()).toLowerCase().includes(sport.toLowerCase()))
+    await press(page.locator('#start'))
+    await page.waitForFunction(s=>document.querySelector('#game').dataset.sport===String(s)
+      && document.querySelector('#time').textContent && document.querySelector('#arena canvas')?.width>0,i)
+    const canvas=page.locator('#arena canvas')
+    assert(await canvas.evaluate((el,flat)=>!!el.getContext(flat?'2d':'webgl2'),flat))
+    const before=await page.locator('#camera').innerText()
+    if(touch){
+      await press(page.locator('#stick'))
+      await press(page.locator('#mainAction'))
+      await press(page.locator('#secondary'))
+    }else{
+      await page.keyboard.down('d')
+      await page.keyboard.press('x')
+      await page.keyboard.up('d')
+    }
+    await press(page.locator('#camera'))
+    assert.notEqual(await page.locator('#camera').innerText(),before)
+    const time=await page.locator('#time').innerText()
+    await page.waitForFunction(t=>document.querySelector('#time').innerText!==t,time)
+    if(process.env.SHOTS)await page.screenshot({path:process.env.SHOTS+'/'+sport+(flat?'-flat':touch?'-touch':'')+'.jpg'})
+    await press(page.locator('#pause'))
+    await press(button(page,'Resume'))
+    await press(page.locator('#pause'))
+    await press(button(page,'Leave match'))
+    await page.locator('#home').waitFor()
+    assert.equal(await canvas.count(),0)
+    assert.deepEqual(errors,[])
+    console.log(sport,touch?'touch':'desktop',flat?'fallback':'WebGL 2','passed')
+  }
+  if(!touch){
+    await page.locator('#friends').click()
+    await button(page,'Two players on one keyboard').click()
+    await button(page,'Start match').click()
+    await page.locator('#arena canvas').waitFor()
+    await page.keyboard.press('ArrowLeft')
+    await page.keyboard.press('Escape')
+    await button(page,'Leave match').click()
+    console.log('Two-player keyboard mode passed')
+  }
+  await page.close()
+}
+async function online(){
+  // Two isolated browser profiles. Disallow local channels to require actual WebRTC.
+  const host=await pageFor(false,true),guest=await pageFor(true,true)
+  for(const p of [host,guest])await p.evaluate(()=>{delete window.BroadcastChannel})
+  await host.locator('#friends').click()
+  await button(host,'Create room').click()
+  await host.locator('#status',{hasText:'Room open'}).waitFor()
+  const code=await host.locator('#code').innerText()
+  await guest.locator('#friends').tap()
+  await guest.locator('#join').fill(code)
+  await button(guest,'Join room').tap()
+  await guest.locator('#state',{hasText:'You • Red'}).waitFor()
+  await host.locator('#state',{hasText:'You • Blue'}).waitFor()
+  const time=await guest.locator('#time').innerText()
+  await guest.waitForFunction(t=>document.querySelector('#time').innerText!==t,time)
+  await guest.locator('#pause').tap()
+  await button(guest,'Leave match').tap()
+  await host.getByText('Room closed',{exact:true}).waitFor()
+  console.log('PeerJS signaling, WebRTC match updates and disconnect passed on one machine')
+}
+try{
+  if(process.argv.includes('--online'))await online()
+  else{
+    await play(false,false)
+    await play(true,true)
+    if(process.argv.includes('--full'))await play(true,false)
+  }
+  assert.deepEqual(errors,[])
+}finally{
+  await browser.close()
+  server.close()
+}

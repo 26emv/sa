@@ -3,6 +3,6 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node test.mjs && node scene-test.mjs"
+    "test": "node rights.mjs && node test.mjs && node scene-test.mjs"
   }
 }

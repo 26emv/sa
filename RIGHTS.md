@@ -1,0 +1,34 @@
+# Asset review and release policy
+
+The release target is original game content and permitted redistribution of the listed third-party files. A match against this inventory verifies bytes. It cannot decide ownership, similarity, trademark clearance, consent or whether an image resembles a real person. “Project” is a provenance category for this build. It makes no claim of exclusive copyright in generated images.
+
+Approved inventory SHA-256 `391e2243a54f34aed617c3f06bc0f73b12045bca71c41ff199bb313584b853cc`
+
+## Baseline review
+
+| Material | Source and decision |
+| --- | --- |
+| Lobby | Fictional athletes generated for this project. A football image and two sport cards were replaced after inspection found logo-like details. The new basketball and football cards are crops of the corresponding reviewed hero images. Inspect faces, balls, socks, shoes, helmets and gloves on future revisions. |
+| Indoor and outdoor crowds | Generated audience textures for the game. Inspect any replacement at high resolution for banners, faces and sponsors. |
+| Team images | Three fallback atlases rendered from the project athlete models. The 3D athletes, fields, uniforms, poses, balls and scoreboard are procedural. Player surnames are generic. The cup uses difficulty levels. |
+| UI and sound | Project SVG paths, locally served fonts and synthesized oscillator effects. No sampled commentary, commercial songs, external photo feeds or game footage in this build. |
+| Runtime code and fonts | Exact versions, npm archive hashes, file hashes, upstream paths and licenses are recorded in [assets.json](assets.json). The original license files travel with the game. |
+| Testing | The locked Playwright Core package in the browser test folder is only installed by developers or Actions. Its code is excluded from the site. |
+
+### Included license texts
+
+- [Three.js](dist/assets/three-0.175.0.tgz.LICENSE.txt) and its included [Earcut](dist/assets/earcut-3.0.1.tgz.LICENSE.txt) triangulation code.
+- [PeerJS](dist/assets/peerjs-1.5.5.tgz.LICENSE.txt) and [BinaryPack](dist/assets/peerjs-js-binarypack-2.1.0.tgz.LICENSE.txt), [EventEmitter3](dist/assets/eventemitter3-4.0.7.tgz.LICENSE.txt), [SDP](dist/assets/sdp-3.2.0.tgz.LICENSE.txt) and [WebRTC adapter](dist/assets/webrtc-adapter-9.0.1.tgz.LICENSE.txt).
+- [Anton](dist/assets/fontsource-anton-5.3.1.tgz.LICENSE.txt) and [Inter](dist/assets/fontsource-variable-inter-5.3.2.tgz.LICENSE.txt).
+
+At baseline the PeerJS source map was compared with the four embedded packages from its versioned lockfile. Three.js identifies the included Earcut version in its unminified build. Recheck nested dependencies on any vendor upgrade.
+
+## How to approve a change
+
+1. Work in a pull request. Identify who made each file and where it came from. For outside material, retain written evidence of permission for the intended distribution, adaptation and any commercial use. Keep private documents outside GitHub. If the source is unclear, omit the file.
+2. Examine the actual content. Do not take assets, rosters, kits, badges, player scans, distinctive screens, animation clips, voice, music, commentary or code from another game. Avoid real athletes, team or league branding and confusing lookalikes. Inspect AI output with the same care. Use sports rules and observed movement as references for independent designs.
+3. Record the source, permission, file digest and any notices. Keep executable game files local. Inspect code changes separately, including SVG paths and generated geometry. Update the reviewed digest here only after examining the inventory diff and documenting the decision. Never auto-approve changed hashes.
+4. Require passing checks and an actual review of the changes. A person able to change both the checks and the inventory could bypass them. A keyword list will miss images, new names and obfuscated text. Obtain independent rights and name clearance before monetization, sponsorship or a wider launch.
+5. If a concern arises, pause promotion, remove or replace the item, retest and verify the live copy and any mirrors. A normal commit leaves historical versions intact. Do not rewrite shared history without coordinating with the owner.
+
+The [U.S. Copyright Office overview](https://www.copyright.gov/what-is-copyright/) explains protection and permission. Applicable law depends on the intended markets.

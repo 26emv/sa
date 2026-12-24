@@ -3,20 +3,49 @@ on:
   push:
     branches: [main]
   pull_request:
+    branches: [main]
   workflow_dispatch:
 permissions:
   contents: read
+concurrency:
+  group: game-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   validate:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 8
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version: '24'
-      - name: Check JavaScript syntax
+          package-manager-cache: false
+      - name: Select additional tests
+        id: changes
         run: |
-          for file in dist/*.js; do node --check "$file"; done
-      - name: Test match rules and scenes
-        run: npm test
+          changed() {
+            if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]] || ! git diff --quiet HEAD^1 HEAD -- "$@"; then echo true; else echo false; fi
+          }
+          echo "rights=$(changed assets.json rights.mjs .github/upstream.mjs dist/assets)" >> "$GITHUB_OUTPUT"
+          echo "game=$(changed dist index.html .github/browser .github/workflows/check-game.yml)" >> "$GITHUB_OUTPUT"
+          echo "rooms=$(changed dist/rooms.js dist/assets/peerjs.min.js .github/browser/check.mjs)" >> "$GITHUB_OUTPUT"
+      - name: Check syntax, assets, licenses, match rules and scenes
+        run: |
+          for file in dist/*.js *.mjs .github/*.mjs .github/browser/*.mjs; do node --check "$file"; done
+          node rights.mjs
+          node test.mjs
+          node scene-test.mjs
+      - name: Compare redistributed files to published npm packages
+        if: steps.changes.outputs.rights == 'true' && github.event_name != 'push'
+        run: node .github/upstream.mjs
+      - name: Check Chrome, simulated touch and canvas fallback
+        if: steps.changes.outputs.game == 'true' && github.event_name != 'push'
+        run: |
+          npm ci --prefix .github/browser --ignore-scripts --no-audit --no-fund
+          node .github/browser/check.mjs --full
+      - name: Test two isolated browsers over public signaling
+        if: steps.changes.outputs.rooms == 'true' && github.event_name != 'push' && (github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository)
+        run: node .github/browser/check.mjs --online

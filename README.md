@@ -1,15 +1,25 @@
 # PRO ARENA
-Serve dist/ over HTTPS as static files. No build step. Run node test.mjs on Node 24 to test matches and the local room protocol.
 
-The browser runs the simulation at 60 fixed updates per simulated second. All three sports use five players per side. These are arcade rules. Blue attacks right and red left in side views. In the baseline and quarterback cameras the local player attacks up the screen. Movement follows the camera. Use the Controls panel for each sport. Short cup progress, match history, and settings are device-local.
+[Play on GitHub Pages](https://26emv.github.io/sa/) · [Release plan](PLAN.md) · [Asset review and licenses](RIGHTS.md) · [Game checks](https://github.com/26emv/sa/actions/workflows/check-game.yml)
 
-In a friends match the host simulates both teams. PeerJS uses its public signaling service for direct WebRTC connections. There is no dedicated game server, relay guarantee, account system or ranked play. A six-character code is a casual invite, not strong identity verification. Use only with trusted players. Local browser tabs can connect via BroadcastChannel without signaling. Both players need access to the deployed site.
+An original browser sports game for short five-on-five matches. Soccer, basketball and American football use arcade rules. There are no official teams, accounts or in-game purchases.
 
-The arena uses Three.js, with a canvas fallback with pre-rendered directional running animations if WebGL 2 is unavailable. Press C or tap the camera label to smoothly switch between sport-specific, broadcast, close and wide views. The players use procedural skinned meshes with 15 bones per player, animated via two-link leg calculations and sport-specific poses. Run node scene-test.mjs to test scene construction with a mock renderer. Generated fictional sports artwork is used for the lobby. Library and font licenses are bundled under dist/assets.
+## Play your first match
 
+1. Open the game, select a sport and tap **Play Now**. Choose **Controls** for that sport's instructions. The gear changes difficulty, sound and match length.
+2. On a phone, use the left stick and the action buttons. Rotate sideways for a wider view. On a computer, use WASD to move, Shift to sprint, X to pass or switch players and Space for the main action. Hold and release Space to shoot in basketball. Use C to change cameras or Esc to pause.
+3. Choose **Cup** for a three-round challenge. Your display name, settings and results stay in this browser. Clearing site data erases them.
 
-## Deployment
+## Play with a friend
 
-The game is a static web application in `dist/`. The repository root redirects to the game for GitHub Pages. Enable Pages under Settings > Pages > Deploy from a branch > main > / (root).
+1. Both players should use the link above. Select **Play with Friends** and **Create room**.
+2. Wait for **Room open**. Send the invite link or six-character code privately to a trusted friend. The friend chooses **Join room**. The host chooses the sport.
+3. For the same computer use **Two players on one keyboard**. The second player uses arrows, Enter, slash and period.
 
-Current public build: https://pro-arena-sports.main-1170.chatgpt.site
+Direct connections use PeerJS public signaling and WebRTC. Peers may see network information. Codes are casual invitations. When the host leaves the match ends. Online play continues during a pause menu. Some networks may block connections. Tabs in the same browser can also communicate locally.
+
+## Development
+
+The game runs from `dist/` with local libraries and fonts. No build step. The root redirects to the game and preserves invite links. Run `npm test` on Node 24. Use Actions → Game checks → Run workflow for the full suite.
+
+The simulation targets 60 steps per second. This is separate from display frame rate. Three.js draws skinned athletes in WebGL 2 with a canvas fallback using directional sprite sheets. Broadcast views use left/right attacks. The baseline and quarterback views orient play up the screen. The public version is a playable prototype.
