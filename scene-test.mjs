@@ -26,3 +26,9 @@ for(let s of [1,2])for(let side of [0,1]){
  v.dispose()
 }
 console.log('Baseline and quarterback camera controls verified on both teams')
+const soccer=match(0),broadcast=createView({clientWidth:1280,clientHeight:720,replaceChildren(){}},soccer)
+for(const angle of ['Pitchside','Wide','End line','Tactical','Broadcast']){
+ assert.equal(broadcast.camera(),angle)
+ broadcast.draw(soccer)
+}
+broadcast.dispose()

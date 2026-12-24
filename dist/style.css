@@ -43,3 +43,11 @@ dialog{background:#101622;color:white;padding:0;border:1px solid #334058;border-
 @media(min-width:800px){#game[data-sport="1"] #board,#game[data-sport="1"] #state{left:auto;right:22px;transform:none;top:auto}#game[data-sport="1"] #board{bottom:24px}#game[data-sport="1"] #state{bottom:70px}#game[data-sport="1"] #tips{bottom:88px}}
 @media(pointer:coarse),(max-width:799px){#radar{width:104px;bottom:10px}#game[data-sport="1"] #board,#game[data-sport="1"] #state{left:50%;right:auto;bottom:auto;top:12px;transform:translateX(-50%)}#game[data-sport="1"] #state{top:48px}}
 @media(max-width:520px){#radar{bottom:158px;width:96px}#state{letter-spacing:0;font-size:11px}#camera{top:94px}}
+
+@media(min-width:800px) and (pointer:fine){
+ #game[data-sport="0"] #board{left:3%;top:5%;transform:none;background:#101b36}
+ #game[data-sport="0"] #board>*{font-size:15px;padding:9px 14px}
+ #game[data-sport="0"] #time{order:-1;color:#141b30;background:#f4f7ff}
+ #game[data-sport="0"] #state{left:3%;top:calc(5% + 39px);transform:none;font-size:10px}
+ #game[data-sport="0"] #camera{left:auto;right:116px}
+}

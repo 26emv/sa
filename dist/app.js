@@ -90,7 +90,7 @@ function disconnect(msg){if(running)cleanup();exitRoom();open('Room closed','<p>
 if(/^#room=[A-Z0-9]{6}$/.test(location.hash)){friends();$('join').value=location.hash.slice(6);history.replaceState(null,'',location.pathname)}
 function start(initial){
  modal.close();beep(635);$('home').hidden=true;$('game').hidden=false
- g=initial||match(sport,settings.time,mode==='cup'?settings.cups[sport].round:settings.level);view=createView($('arena'),g,side,mode==='local')
+ g=initial||match(sport,settings.time,mode==='cup'?settings.cups[sport].round:settings.level);if(!sport&&settings.sound&&audio){audio.resume().catch(()=>{});stadium=stadiumAudio(audio,g)};view=createView($('arena'),g,side,mode==='local')
  $('game').dataset.sport=sport;$('radar').hidden=sport!==0
  $('camera').hidden=!view.camera;$('camera').textContent=view.label||'Broadcast'
  running=true;paused=false;events=0;last=lastSync=lastHeard=performance.now();acc=0;keys={};pad={}
@@ -98,7 +98,7 @@ function start(initial){
 }
 $('start').onclick=()=>start()
 function cleanup(){
- running=false;paused=false;cancelAnimationFrame(frame);view?.dispose();view=null;keys={};pad={};$('home').hidden=false;$('game').hidden=true
+ stadium?.stop();stadium=null;running=false;paused=false;cancelAnimationFrame(frame);view?.dispose();view=null;keys={};pad={};$('home').hidden=false;$('game').hidden=true
 }
 function leave(){send?.({quit:true});cleanup();exitRoom();modal.close()}
 function finish(){
@@ -117,10 +117,10 @@ function finish(){
 }
 function pause(){
  if(!running||paused)return
- paused=true;keys={};pad={}
+ if(!send)stadium?.pause(true);paused=true;keys={};pad={}
  open(send?'Online match':'Paused',send?'<p>The online match continues while this menu is open.</p>':'',[['Resume',resume],['Controls',controls],['Leave match',leave]])
 }
-function resume(){paused=false;modal.close();last=performance.now()}
+function resume(){stadium?.pause(false);paused=false;modal.close();last=performance.now()}
 $('camera').onclick=()=>{if(view?.camera)$('camera').textContent=view.camera()};$('pause').onclick=pause;$('full').onclick=()=>{if(document.fullscreenElement)document.exitFullscreen();else $('game').requestFullscreen?.().catch(()=>{})}
 if(!$('game').requestFullscreen)$('full').hidden=true
 window.onkeydown=e=>{
@@ -169,7 +169,7 @@ function loop(now){
  if(mode!=='guest'){acc+=delta;while(acc>=1/60){step(g,both,1/60);acc-=1/60}}
  if(send&&(now-lastSync>=32||g.time<=0)){send(mode==='guest'?{input:own}:{state:g});lastSync=now}
  if(g.time<=0){finish();return}
- if(events!==g.events){events=g.events;beep(g.wait>0?750:185)}
+ if(stadium)stadium.update(g);else if(events!==g.events){events=g.events;beep(g.wait>0?750:185)}
  view.draw(g);if(sport===0)radar()
  let secs=Math.ceil(g.time),att=g.team===side,p=g.p[g.a[side]],act=att?actions[sport]:sport===2?'Tackle':'Steal',sub=att?'Pass':'Switch'
  hud('homeScore','BLU  '+g.score[0]);hud('awayScore',g.score[1]+'  '+(mode==='cup'?rivals[g.level].toUpperCase():'RED'));hud('time',Math.floor(secs/60)+':'+String(secs%60).padStart(2,'0'))
@@ -178,4 +178,58 @@ function loop(now){
  hud('mainAction',act);hud('secondary',sub)
  let hints=mode==='local'?'Blue · WASD / Space / X / Shift &nbsp; &nbsp; Red · Arrows / Enter / Slash / Period':'<kbd>WASD</kbd> Move &nbsp; <kbd>Shift</kbd> Sprint &nbsp; <kbd>X</kbd> '+sub+' &nbsp; <kbd>Space</kbd> '+(sport===1&&att?'Hold & release to shoot':act)
  if($('tips').dataset.hint!==hints){$('tips').innerHTML=hints;$('tips').dataset.hint=hints}
+}
+
+let stadium
+function stadiumAudio(ctx,game){
+ const bus=ctx.createGain(),noise=ctx.createBuffer(1,ctx.sampleRate*3,ctx.sampleRate)
+ bus.connect(ctx.destination);bus.gain.value=.68
+ const samples=noise.getChannelData(0)
+ for(let i=0;i<samples.length;i++)samples[i]=Math.random()*2-1
+ const crowd=ctx.createGain(),loops=[]
+ crowd.connect(bus);crowd.gain.value=.12
+ for(const hz of [390,730,1180,2040]){
+  const src=ctx.createBufferSource(),filter=ctx.createBiquadFilter()
+  src.buffer=noise;src.loop=true;src.playbackRate.value=.75+Math.random()*.5
+  filter.type='bandpass';filter.frequency.value=hz;filter.Q.value=3
+  src.connect(filter).connect(crowd);src.start(0,Math.random()*2);loops.push(src)
+ }
+ function kick(power){
+  const t=ctx.currentTime,o=ctx.createOscillator(),thump=ctx.createGain()
+  o.frequency.setValueAtTime(165,t);o.frequency.exponentialRampToValueAtTime(48,t+.11)
+  thump.gain.setValueAtTime(power,t);thump.gain.exponentialRampToValueAtTime(.001,t+.14)
+  o.connect(thump).connect(bus);o.start(t);o.stop(t+.15)
+  const air=ctx.createBufferSource(),gain=ctx.createGain(),f=ctx.createBiquadFilter()
+  air.buffer=noise;f.frequency.value=1800
+  gain.gain.setValueAtTime(power,t);gain.gain.exponentialRampToValueAtTime(.001,t+.09)
+  air.connect(f).connect(gain).connect(bus);air.start(t);air.stop(t+.1)
+ }
+ const voice=window.speechSynthesis
+ function call(words,pa=false){
+  if(!voice||!settings.sound)return
+  voice.cancel()
+  const line=new SpeechSynthesisUtterance(words)
+  line.lang='en-US';line.rate=pa?.93:1.08;line.pitch=pa?.85:1.03
+  voice.speak(line)
+ }
+ let last=game.events,time=game.time,score=game.score[0]+game.score[1],next=8,team=game.team
+ call('Welcome to Pro Arena. We are under way!')
+ return {
+  update(state){
+   const t=ctx.currentTime,total=state.score[0]+state.score[1]
+   if(total>score){
+    crowd.gain.cancelScheduledValues(t);crowd.gain.setTargetAtTime(.76,t,.09);crowd.gain.setTargetAtTime(.12,t+1.7,.86)
+    call('Goal! '+(state.team?'Blue':'Red')+' score! '+state.score.join(' to '));score=total;next=state.tick+6
+   }else if(last!==state.events&&state.flight){
+    kick(state.flight.points?.68:.4)
+    if(state.flight.points&&state.tick>next){call('Goes for goal!');next=state.tick+5}
+   }else if(team!==state.team&&state.tick>next){call(state.team?'Red win it back.':'Blue take possession.');next=state.tick+12}
+   for(const [at,line] of [[120,'Two minutes left to go.'],[60,'One minute remaining.'],[10,'Ten seconds left.']]){
+    if(time>at&&state.time<=at)call(line,true)
+   }
+   last=state.events;team=state.team;time=state.time
+  },
+  pause(on){bus.gain.value=on?0:.68;if(on)voice?.cancel()},
+  stop(){for(const src of loops)src.stop();bus.disconnect();voice?.cancel()}
+ }
 }
