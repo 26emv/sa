@@ -48,7 +48,7 @@ export function athlete(scene,p,i,s,weave=null){
     }
     if(style==='kit'&&!s&&!keeper){
      shade*=.958+.036*sin(42*dx+17*y)+.02*cos(91*y+dx*5)
-     if(p.team&&dz>.5&&abs(dx)>.34&&abs(dx)<.54)paint='#fbefe6'
+     if(p.team&&dz>.5&&y>1.41+(dx+.5)*.055&&y<1.432+(dx+.5)*.055)paint='#e8c6b8'
     }
     if(style==='hair'){r+=.038*sin(k*643+j*85);shade*=.9+.1*cos(k*11+j)}
     positions.push(x+rx*dx*r,y,z+rz*dz*r)
@@ -76,13 +76,21 @@ export function athlete(scene,p,i,s,weave=null){
    const x=HEAD.p[k*3],y=HEAD.p[k*3+1],z=HEAD.p[k*3+2],tone=HEAD.tone[k]
    // Small proportion differences preserve distinct fictional players.
    const sx=[1.04,.94,1.025,.97,1.02][i%5],sz=[1.0,1.03,.96,1.04,.98][i%5]
-   positions.push(x*sx,y,z*sz)
+   // Close-fitting hair follows the actual anatomical scalp, not a spherical cap.
+   // The taper varies across the temples, forehead, nape and each fictional haircut.
+   const front=clamp((z+.015)/.10),side=clamp(abs(x)/.075),style=i%5
+   const line=1.677+front*(.091+[.002,.014,-.009,.006,.019][style])+side*.018
+   const hairMask=tone===0&&!(y<1.738&&abs(x)>.073&&z>-.044)?clamp((y-line+.004*sin(x*180+style))/.018):0
+   const grain=.9+.10*sin(x*1293+y*2047+z*736)
+   const fullness=[.002,.004,.0025,.003,.001][style]*hairMask
+   positions.push(x*sx+x*fullness*8,y+fullness*clamp((y-1.72)/.11),z*sz+z*fullness*6)
    const c=baseSkin.clone()
    if(tone===1)c.lerp(new T.Color('#80443b'),.38)
    if(tone===2)c.set('#30251e')
    if(tone===3)c.set('#e1ded1')
    if(tone===4)c.set(['#55412b','#46311d','#53604b','#392b1e','#685037'][i%5])
    if(tone===5)c.set('#181714')
+   if(hairMask>0)c.lerp(new T.Color(hair).multiplyScalar(grain),hairMask)
    color.push(c.r,c.g,c.b)
    joints.push(head,0,0,0);weights.push(1,0,0,0);uv.push(.01,.01)
   }
@@ -99,7 +107,7 @@ export function athlete(scene,p,i,s,weave=null){
  detail(head,'#62342a',0,1.65,.107,.027,.003,.003)
  }
  let extra=[.018,.042,.006,.029,.003][i%5]
- loft([[1.654,.062,.049,0,-.047],[1.693,.088,.072,0,-.034],[1.735,.094,.094,0,-.017],[1.765,.095,.117],[1.79+extra,.095,.114],[1.822+extra,.076,.098],[1.84+extra,.052,.073],[1.85+extra,.001,.001]],hair,head,24,'hair')
+ if(s!==0)loft([[1.654,.062,.049,0,-.047],[1.693,.088,.072,0,-.034],[1.735,.094,.094,0,-.017],[1.765,.095,.117],[1.79+extra,.095,.114],[1.822+extra,.076,.098],[1.84+extra,.052,.073],[1.85+extra,.001,.001]],hair,head,24,'hair')
  if(football){
   loft([[1.618,.114,.087,0,-.031],[1.67,.131,.107,0,-.031],[1.753,.137,.143],[1.79,.134,.155],[1.856,.103,.119],[1.886,.064,.077],[1.898,.001,.001]],(y,x)=>abs(x)<.13?trim:kit,head,24)
   for(let y of [1.631,1.685])detail(head,'#253041',0,y,.143,.129,.008,.014)

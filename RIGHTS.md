@@ -2,7 +2,19 @@
 
 The release target is original game content and permitted redistribution of the listed third-party files. A match against this inventory verifies bytes. It cannot decide ownership, similarity, trademark clearance, consent or whether an image resembles a real person. “Project” is a provenance category for this build. It makes no claim of exclusive copyright in generated images.
 
-Approved inventory SHA-256 `391e2243a54f34aed617c3f06bc0f73b12045bca71c41ff199bb313584b853cc`
+Approved inventory SHA-256 `b347a30e90c2221b785033f7728f7950b7aa8c7ca86acf6a5115ced0d63e36a3`
+
+## Blender visual update (2026-12-24)
+
+Reviewed the material and player renders from [GitHub Actions run 51677661277](https://github.com/26emv/sa/actions/runs/51677661277).
+The turf and fabric are original Blender-generated procedural assets. The face topology is
+adapted from the CC0 graphical base mesh of MakeHuman at the verified upstream revision.
+The source license, SHA-256 and adaptation are recorded in [head-notice.txt](dist/assets/head-notice.txt).
+Only its graphical mesh is used; no MakeHuman application code, commercial-game assets,
+real player scans, club logos, uniforms, or reference imagery are included in this update.
+The renders contain generic grass, fabric and fictional players. The raw mesh preview showed
+jagged facial color boundaries and the old hair shape was too round; runtime vertex color
+interpolation and the revised scalp-hair treatment soften these issues. Full realism is not achieved.
 
 ## Baseline review
 
