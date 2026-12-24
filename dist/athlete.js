@@ -1,0 +1,181 @@
+import * as T from './assets/three.module.min.js'
+const {sin,cos,PI,abs,min,max}=Math,clamp=(x,a=0,b=1)=>max(a,min(b,x)),mix=(a,b,t)=>a+(b-a)*t
+const tau=PI*2,angle=a=>Math.atan2(sin(a),cos(a))
+const names=['VEGA','KING','ROSSI','SANTOS','COLE','SILVA','BANKS','PARK','MILLS','CRUZ']
+function uniform(i,n,s){
+ const c=document.createElement('canvas');c.width=512;c.height=256
+ const ctx=c.getContext('2d')
+ ctx.fillStyle='white';ctx.fillRect(0,0,512,256)
+ ctx.fillStyle='#000';ctx.textAlign='center';ctx.textBaseline='middle'
+ ctx.font='900 86px Arial';ctx.fillText(n,384,122)
+ ctx.font='bold 18px Arial';ctx.fillText(names[i],384,65)
+ ctx.font='900 '+(s===0?32:62)+'px Arial';ctx.fillText(n,128,121)
+ ctx.font='900 15px Arial';ctx.fillText('ARENA',128,78)
+ const t=new T.CanvasTexture(c);t.anisotropy=4;t.colorSpace=T.SRGBColorSpace;return t
+}
+// Cross-sections are specified in metres in the bind pose. Skin weights blend across joints.
+export function athlete(scene,p,i,s){
+ const keeper=s===0&&p.j===4,football=s===2,hoops=s===1
+ const kit=keeper?(p.team?'#ff9c19':'#00a88e'):p.team?'#de183d':'#125bdf',trim=p.team?'#ffe7bc':'#eefaff'
+ const pants=hoops?kit:p.team?'#172442':'#f3f6ff',skin=['#ab6540','#80462b','#d19468','#603421','#cd8860','#82462f','#bf734e','#d69b76','#693621','#a05b38'][i]
+ const hair=i%4===2?'#492d1d':'#201817',boot=['#f0f3f2','#ee5d16','#e2ff40','#151a27','#56e5f7'][i%5]
+ const root=new T.Group();scene.add(root)
+ const bones=[],rest=[],positions=[],norm=[],color=[],indices=[],weights=[],joints=[],uv=[]
+ function bone(parent,x,y,z=0){
+  let b=new T.Bone(),v=new T.Vector3(x,y,z);b.position.copy(v)
+  if(parent!==null){b.position.sub(rest[parent]);bones[parent].add(b)}
+  rest.push(v);return bones.push(b)-1
+ }
+ const hip=bone(null,0,.96),spine=bone(hip,0,1.07),head=bone(spine,0,1.57),sides=[]
+ const width=football?1.12:1,shoulder=.198*width
+ function blend(a,b,t){return [a,b,clamp(t)]}
+ function loft(rows,col,bind,segments=16,style=''){
+  const offset=positions.length/3,base=new T.Color()
+  for(let j=0;j<rows.length;j++){
+   let [y,rx,rz,x=0,z=0,tint=1]=rows[j]
+   for(let k=0;k<=segments;k++){
+    let u=k/segments,a=(u-.25)*tau,dx=sin(a),dz=cos(a),r=1,shade=tint
+    let paint=typeof col==='function'?col(y,dx,dz,j):col
+    if(style==='kit'||style==='shorts'){
+     const fold=sin(a*7+y*16)+.6*cos(11*a-y*24)+.4*sin(14*a+y*5)
+     r+=.013*fold;shade*=.94+.045*fold
+     if(style==='kit'&&abs(dx)>.95)shade*=.72
+    }
+    if(style==='face'&&dz>.5){
+     const eyes=Math.exp(-(((y-1.724)/.014)**2))*Math.exp(-(((abs(dx)-.42)/.19)**2))
+     shade*=1-.47*eyes;r-=eyes*.05
+    }
+    if(style==='hair'){r+=.038*sin(k*643+j*85);shade*=.9+.1*cos(k*11+j)}
+    positions.push(x+rx*dx*r,y,z+rz*dz*r)
+    base.set(paint).multiplyScalar(shade);color.push(base.r,base.g,base.b)
+    let b=typeof bind==='function'?bind(y):bind
+    if(typeof b==='number')b=[b,0,0]
+    joints.push(b[0],b[1],0,0);weights.push(1-b[2],b[2],0,0)
+    if(style==='kit')uv.push(u,clamp((y-.97)/.6));else uv.push(.01,.01)
+    if(j&&k){let q=offset+j*(segments+1)+k,h=q-segments-1;indices.push(h-1,h,q-1,h,q,q-1)}
+   }
+  }
+ }
+ function detail(b,col,x,y,z,rx,ry,rz,n=10){
+  let rows=[];for(let j=0;j<=6;j++){let a=(j/6-.5)*PI;rows.push([y+sin(a)*ry,max(.0001,cos(a)*rx),max(.0001,cos(a)*rz),x,z])}
+  loft(rows,col,b,n)
+ }
+ const chest=y=>blend(hip,spine,(y-.99)/.24)
+ const trunk=[[.985,.154,.116,0,0,.65],[1.006,.179,.124],[1.04,.173,.126],[1.064,.177,.12],[1.11,.16,.112],[1.16,.159,.115],[1.21,.171,.12],[1.28,.189,.128],[1.35,.209,.136,0,.006],[1.405,.221,.143,0,.009],[1.45,.226,.138],[1.49,.222,.128],[1.51,.204,.115],[1.53,.164,.104],[1.547,.112,.094],[1.558,.081,.08],[1.559,.054,.055]]
+ loft(trunk.map(([y,x,z,...a])=>[y,x*width,z*width,...a]),(y,dx,dz)=>y>1.546||y>1.48&&abs(dx)>.85?trim:kit,chest,32,'kit')
+ const neck=y=>blend(spine,head,(y-1.52)/.12)
+ loft([[1.52,.083,.08,0,0,.62],[1.57,.068,.072],[1.62,.062,.069,0,.006,.62],[1.665,.072,.075,0,.01]],skin,neck)
+ loft([[1.596,.018,.025,0,.074,.65],[1.605,.041,.052,0,.051,.8],[1.62,.06,.07,0,.034],[1.645,.074,.088,0,.018],[1.662,.08,.097,0,.01],[1.684,.085,.102,0,.009],[1.705,.089,.104,0,.008],[1.724,.09,.104,0,.005],[1.738,.091,.11,0,.006],[1.772,.089,.111,0,.003],[1.802,.078,.095],[1.827,.052,.074],[1.84,.008,.01]],skin,head,24,'face')
+ loft([[1.673,.008,.013,0,.108],[1.681,.016,.017,0,.112],[1.688,.014,.021,0,.112],[1.715,.009,.008,0,.108],[1.738,.008,.005,0,.108]],skin,head,10)
+ for(let side of [-1,1]){
+  detail(head,skin,.088*side,1.69,-.002,.013,.028,.017)
+  detail(head,'#281c19',.036*side,1.735,.105,.026,.004,.004)
+  detail(head,'#211912',.036*side,1.719,.102,.016,.004,.004)
+ }
+ detail(head,'#62342a',0,1.65,.107,.027,.003,.003)
+ let extra=[.018,.042,.006,.029,.003][i%5]
+ loft([[1.654,.062,.049,0,-.047],[1.693,.088,.072,0,-.034],[1.735,.094,.094,0,-.017],[1.765,.095,.117],[1.79+extra,.095,.114],[1.822+extra,.076,.098],[1.84+extra,.052,.073],[1.85+extra,.001,.001]],hair,head,24,'hair')
+ if(football){
+  loft([[1.618,.114,.087,0,-.031],[1.67,.131,.107,0,-.031],[1.753,.137,.143],[1.79,.134,.155],[1.856,.103,.119],[1.886,.064,.077],[1.898,.001,.001]],(y,x)=>abs(x)<.13?trim:kit,head,24)
+  for(let y of [1.631,1.685])detail(head,'#253041',0,y,.143,.129,.008,.014)
+  for(let d of [-1,1])detail(head,'#202935',d*.087,1.67,.145,.007,.059,.009)
+ }
+ loft([[.853,.143,.105],[.89,.174,.136],[.94,.185,.139],[1,.17,.118],[1.024,.158,.11]],pants,hip,24,'shorts')
+ for(let side of [-1,1]){
+  let sx=side*shoulder,hx=side*.096
+  const upper=bone(spine,sx,1.47),elbow=bone(upper,sx,1.15),hand=bone(elbow,sx,.888)
+  const thigh=bone(hip,hx,.96),knee=bone(thigh,hx,.512),ankle=bone(knee,hx,.088)
+  sides.push({side,upper,elbow,hand,thigh,knee,ankle})
+  const armWeights=y=>y<.98?blend(hand,elbow,(y-.85)/.075):y>1.425?blend(upper,spine,(y-1.425)*6):blend(elbow,upper,(y-1.08)/.14)
+  let arm=[[.872,.032,.028],[.91,.033,.031],[.971,.039,.041],[1.035,.049,.053],[1.08,.052,.058],[1.116,.043,.048],[1.15,.042,.046],[1.182,.047,.049],[1.241,.057,.063],[1.295,.06,.068],[1.359,.058,.064],[1.405,.07,.076],[1.456,.081,.088],[1.495,.074,.077],[1.526,.052,.052],[1.54,.006,.006]]
+  loft(arm.map(([y,x,z])=>[y,x,z,sx,y<1.15?.008:-.003]),(y)=>y>.91&&y<.98&&(i+side)%3===0?trim:skin,armWeights)
+  if(!hoops)loft([[1.247,.069,.076],[1.258,.073,.08],[1.28,.071,.078],[1.345,.074,.084],[1.394,.088,.098],[1.45,.095,.102],[1.49,.09,.093],[1.524,.068,.078],[1.544,.029,.048],[1.55,.004,.005]].map(([y,x,z])=>[y,x*width,z*width,sx,0]),y=>y<1.265||football&&y>1.34&&y<1.4?trim:kit,armWeights,16,'shorts')
+  const glove=keeper||football?trim:skin
+  loft([[.733,.017,.026,sx,.028],[.754,.027,.039,sx,.016],[.81,.028,.047,sx,.006],[.849,.027,.046,sx,.004],[.886,.031,.03,sx,.009]],glove,hand,12)
+  detail(hand,glove,sx-side*.022,.815,.046,.016,.045,.016)
+  const legWeights=y=>y<.16?blend(ankle,knee,(y-.055)/.072):y>.84?blend(thigh,hip,(y-.84)/.19):blend(knee,thigh,(y-.439)/.142)
+  const leg=[[.061,.036,.042],[.119,.035,.044],[.171,.033,.046],[.224,.039,.055,-.005],[.292,.054,.067,-.015],[.346,.063,.074,-.019],[.397,.061,.065,-.014],[.449,.051,.058],[.49,.054,.06,.007],[.511,.06,.068,.009],[.548,.063,.07,.011],[.608,.074,.084,.013],[.675,.086,.095,.007],[.747,.096,.106],[.82,.099,.115],[.9,.096,.117],[.956,.078,.095]]
+  loft(leg.map(([y,x,z,o])=>[y,y>.57?x*.87:x,y>.57?z*.84:z,hx,o]),y=>football&&y>=.49?pants:skin,legWeights)
+  let cuff=hoops?.57:football?.45:.693
+  loft([[cuff,.1,.117],[cuff+.018,.101,.118],[cuff+.046,.099,.113],[.81,.108,.13],[.865,.108,.139],[.929,.098,.14],[.975,.082,.116]].map(([y,x,z])=>[y,x,z,hx,0]),(y,dx)=>dx*side>.89||y<cuff+.012?kit:pants,legWeights,20,'shorts')
+  const sock=hoops?.247:.484
+  loft([...leg.filter(row=>row[0]<sock),[sock-.018,hoops?.046:.057,.063],[sock,hoops?.047:.058,.063]].sort((a,b)=>a[0]-b[0]).map(([y,x,z,o])=>[y,x+.003,z+.004,hx,o]),y=>hoops||y>sock-.025||y<sock-.045&&y>sock-.064?trim:kit,legWeights)
+  loft([[.006,.053,.143,.076],[.021,.059,.15,.076],[.036,.058,.151,.076],[.06,.057,.141,.067],[.081,.052,.108,.037],[.11,.049,.075,.009],[.126,.045,.059],[.132,.038,.046]].map(([y,x,z,o])=>[y,x,z,hx,o]),(y,x)=>y<.03?'#1a2030':abs(x)>.9&&y>.05&&y<.082?trim:boot,ankle,18)
+ }
+ const geometry=new T.BufferGeometry()
+ for(let [k,v,n] of [['position',positions,3],['color',color,3],['skinWeight',weights,4],['skinIndex',joints,4],['uv',uv,2]])geometry.setAttribute(k,k==='skinIndex'?new T.Uint16BufferAttribute(v,n):new T.Float32BufferAttribute(v,n))
+ geometry.setIndex(indices);geometry.computeVertexNormals()
+ let atlas=uniform(i,[10,7,12,4,1,9,21,14,8,3][i],s)
+ const material=new T.MeshStandardMaterial({vertexColors:true,roughness:.76,map:atlas})
+ material.onBeforeCompile=shader=>{shader.fragmentShader=shader.fragmentShader.replace('#include <color_fragment>','diffuseColor.rgb = mix(vColor.rgb, vec3(0.96), 1.0-diffuseColor.r);')}
+ const mesh=new T.SkinnedMesh(geometry,material);mesh.add(bones[0]);root.add(mesh);mesh.bind(new T.Skeleton(bones));mesh.frustumCulled=false;mesh.castShadow=true;mesh.receiveShadow=true
+ mesh.scale.setScalar((hoops?1.071:1)*[1,.983,1.035,.994,1.02][i%5])
+ const halo=new T.Mesh(new T.RingGeometry(.45,.492,56),new T.MeshBasicMaterial({color:p.team?0xff536a:0x62eaff,side:T.DoubleSide}));halo.rotation.x=-PI/2;halo.position.y=.018;root.add(halo)
+ const marker=new T.Mesh(new T.ConeGeometry(.105,.15,4),new T.MeshBasicMaterial({color:p.team?0xff5467:0x5bddff}));marker.rotation.z=PI;marker.position.y=2.2;root.add(marker)
+ let blocking=0,yaw=p.dir,phase=0,lean=0,speed=0,clock=i,raise=0,carry=0,def=0,previous=-1
+ root.position.set(p.x,0,p.z)
+ function animate(g,dt){
+  let q=g.p[i],has=g.o===i,dx=q.x-root.position.x,dz=q.z-root.position.z
+  let reset=previous<0||dx*dx+dz*dz>10||g.wait>0
+  previous=g.tick
+  const damp=h=>1-Math.exp(-h*dt),strideRate=damp(12),follow=reset?1:damp(39)
+  root.position.x+=dx*follow;root.position.z+=dz*follow
+  let v=Math.hypot(q.vx,q.vz),attack=g.team===q.team
+  speed=mix(speed,v,strideRate);clock+=dt
+  const pace=clamp(speed/3.6),run=clamp((speed-2)/6),windup=hoops&&has?clamp(q.charge*3.8):0
+  let heading=q.dir
+  if(hoops&&!attack&&speed<4.8)heading=Math.atan2(g.ball.x-q.x,g.ball.z-q.z)
+  if(!has&&speed<.7&&!g.ready)heading=Math.atan2(g.ball.x-q.x,g.ball.z-q.z)
+  if(windup||q.kick>0&&g.flight)heading=Math.atan2((g.flight?.x??(q.team?-g.L:g.L))-q.x,(g.flight?.z??0)-q.z)
+  let turn=angle(heading-yaw)
+  yaw+=reset?turn:clamp(turn*damp(13),-dt*10,dt*10)
+  root.rotation.y=yaw
+  lean=mix(lean,clamp(turn,-1,1)*pace,damp(8))
+  phase+=dt*tau*clamp(speed/(1.65+speed*.256),0,2.61)
+  let stride=sin(phase),bounce=cos(2*phase)
+  let release=clamp(q.kick/.32),swing=sin(PI*release),jump=hoops&&q.shot?swing*.35:0
+  carry=mix(carry,has?1:0,damp(18));def=mix(def,attack?0:1,damp(8))
+  raise=mix(raise,windup||hoops&&q.shot&&release>0?1:0,damp(22))
+  let set=football&&g.ready>0&&q.j>=3?1:0
+  let contest=hoops&&!attack&&Math.hypot(q.x-g.ball.x,q.z-g.ball.z)<2.25&&((g.p[g.o]?.charge||0)>.12||g.flight?.points)?1:0
+  blocking=mix(blocking,contest,damp(19));let reach=clamp((q.catchTime||0)/.32)
+  let crouch=set*.24+def*(1-pace*.7)*.093+windup*.082
+  const hipY=.946-crouch+pace*(.014+.032*bounce-.029*run)+.008*sin(clock*3.7)
+  bones[hip].position.set(.026*stride*pace,hipY+jump,0)
+  bones[hip].rotation.set(0,-stride*.14*pace,-lean*.21)
+  bones[spine].rotation.set(.055+.42*set+.25*run+.1*pace+crouch*1.6+.005*sin(clock*3.8),stride*.35*pace+(football?.32*swing:0),-lean*.12+(q.bump||0))
+  bones[head].rotation.set(-.05-.21*run-.38*set-.07*pace,-stride*.17*pace+clamp(turn,-.5,.5),lean*.16)
+  for(let {side,upper,elbow,hand,thigh,knee,ankle} of sides){
+   const f=phase+(side===1?0:PI),a=sin(f),lift=max(0,cos(f)),drag=max(0,-sin(f))
+   let z=.021+pace*(.24+.148*run)*a,footY=.088+pace*lift*(.14+.18*run+.13*drag)
+   if(cos(f)<0){
+    // Match ground speed through the planted part of the stride.
+    const groundTravel=angle(f-PI)*(1.65+speed*.256)/tau
+    z=mix(z,clamp(-groundTravel,-.435,.435),pace*clamp((-cos(f)-.1)*1.9))
+   }
+   let len=clamp(Math.hypot(hipY-footY,z),.19,.871)
+   let bend=Math.acos(clamp((len*len-.448**2-.424**2)/(2*.448*.424),-1,1))
+   let thighPitch=-Math.atan2(z,hipY-footY)-Math.atan2(.424*sin(bend),.448+.424*cos(bend))
+   let kick=s===0&&side===1?swing:0
+   thighPitch=mix(thighPitch,-1.23,kick);bend=mix(bend,.14,kick)
+   bones[thigh].rotation.set(thighPitch,0,side*(.078+.14*def*(1-pace)-.052*pace))
+   bones[knee].rotation.x=bend
+   bones[ankle].rotation.x=-thighPitch-bend+lift*pace*(.36+.55*drag)+kick*.32
+   let pump=a*pace,arm=.06+pump*(.55+.5*run),fore=-.26-pace*(1.08+.22*a)-def*.29
+   let spread=.14+.07*pace+def*(1-pace*.6)*.76
+   if(football&&side===1){arm=mix(arm,-.36,carry);fore=mix(fore,-1.97,carry)}
+   if(football&&side===-1){arm=mix(arm,-1.93,swing);fore=mix(fore,-.48,swing)}
+   if(hoops&&side===1){arm=mix(arm,-.31,carry);fore=mix(fore,-.37-.88*abs(sin(g.tick*8)),carry)}
+   if(hoops){arm=mix(arm,-1.65-.94*swing,raise);fore=mix(fore,-1.27+.94*swing,raise);spread=mix(spread,.13,raise)}
+   if(keeper&&def)spread+=.28
+   if(football&&set){arm=-.81;fore=-.16;spread=.21}
+   if(hoops){arm=mix(arm,-2.65,blocking);fore=mix(fore,-.28,blocking);spread=mix(spread,.31,blocking)}
+   if(reach>0&&s){arm=mix(arm,-1.37,reach);fore=mix(fore,-.43,reach)}
+   bones[upper].rotation.set(arm,-side*.1,side*(spread+kick*.33))
+   bones[elbow].rotation.set(fore,0,-side*.08)
+   bones[hand].rotation.x=.12+raise*swing*.6
+  }
+  marker.visible=g.a.includes(i)&&s===0;halo.visible=g.a.includes(i)&&s!==0;marker.position.y=2.18+jump+.03*sin(clock*5)
+ }
+ return {animate,mesh,root}
+}

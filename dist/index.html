@@ -1,0 +1,26 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>Pro Arena • Play</title><meta name="theme-color" content="#080c14"><link rel="stylesheet" href="style.css"><link rel="preload" as="image" href="assets/hero0.webp"></head>
+<body>
+<main id="home">
+<div id="art"></div>
+<header>
+<div class="logo"><svg viewBox="0 0 64 44" width="53" aria-hidden="true"><path fill="#3481ff" d="M0 41 20 3H42L36 14H26L12 41ZM19 41 32 18H43L30 41ZM36 41 53 8 64 41H53L51 32 47 41Z"/></svg><span>PRO ARENA</span></div>
+<nav><button class="active" id="playTab"><i data-i="pad"></i>Play</button><button id="cup"><i data-i="cup"></i>Cup</button><button id="stats"><i data-i="stats"></i>My Stats</button><button id="help"><i data-i="keys"></i>Controls</button></nav>
+<div class="tools"><button id="sound" aria-label="Mute sound"></button><button id="settings" aria-label="Settings"><i data-i="gear"></i></button><button id="profile"><b id="avatar">G</b><span id="name">Guest</span><i data-i="down"></i></button></div>
+</header>
+<section class="hero">
+<div class="feature">
+<div class="eyebrow"><i data-i="bolt"></i> QUICK MATCH</div>
+<h1 id="title"></h1>
+<div class="meta"><span><i data-i="group"></i><b id="format"></b></span><span><i data-i="clock"></i><b id="duration"></b></span><span><i data-i="bars"></i><b id="level"></b></span></div>
+<div class="buttons"><button class="primary" id="start"><i data-i="play"></i>Play Now</button><button class="secondary" id="friends"><i data-i="group"></i>Play with Friends</button></div>
+</div>
+</section>
+<section class="library"><div class="sectionhead"><h2>Select Sport</h2><div id="cycle"><button aria-label="Previous sport" id="prev"><i data-i="left"></i></button><button aria-label="Next sport" id="next"><i data-i="right"></i></button></div></div><div id="cards"></div></section>
+</main>
+<section id="game" hidden>
+<div id="arena"></div><div id="board"><strong id="homeScore"></strong><b id="time"></b><strong id="awayScore"></strong></div>
+<button id="camera" title="Switch camera (C)" aria-label="Switch camera">Broadcast</button><div id="state"></div><button id="pause" aria-label="Pause"><i data-i="pause"></i></button><button id="full" aria-label="Fullscreen"><i data-i="full"></i></button>
+<canvas id="radar" width="328" height="182" aria-label="Player positions"></canvas><div id="notice"></div><div id="tips"></div>
+<div id="touch"><div id="stick"><div></div></div><button id="secondary"></button><button id="mainAction"></button><button id="run">Sprint</button></div></section>
+<dialog id="modal"><div class="panel"><button id="close" aria-label="Close"><i data-i="close"></i></button><div id="content"></div></div></dialog>
+<script type="module" src="app.js"></script></body></html>

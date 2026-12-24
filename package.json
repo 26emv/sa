@@ -1,0 +1,8 @@
+{
+  "name": "pro-arena",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node test.mjs && node scene-test.mjs"
+  }
+}
