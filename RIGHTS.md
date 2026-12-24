@@ -2,7 +2,20 @@
 
 The release target is original game content and permitted redistribution of the listed third-party files. A match against this inventory verifies bytes. It cannot decide ownership, similarity, trademark clearance, consent or whether an image resembles a real person. “Project” is a provenance category for this build. It makes no claim of exclusive copyright in generated images.
 
-Approved inventory SHA-256 `43df6b261e99a1b796017c7a24a77d801e5bde13ecba550ca5439c542f2e0ef5`
+Approved inventory SHA-256 `97a27100a3b30481e2572d4a4609435061a9a67077d7a2f00c9c3a91cc88df82`
+
+## Full-size soccer and distance mesh update (2026-12-24)
+
+Reviewed [Blender Actions run 51683809204](https://github.com/26emv/sa/actions/runs/51683809204).
+The distance asset is a derivative only of the previously reviewed CC0 anatomical
+head and clothed player meshes; Blender verifies their exact inventory hashes,
+decimates the meshes and retains the nearest source joint weights. The preview
+shows the deliberately reduced detail: match LOD has 912 head and 1,554 body
+vertices; crowd LOD has 95 head and 193 body vertices. These are used only at
+distance. The near game camera retains the detailed mesh. Upper terrace geometry
+is simplified original procedural geometry. Added no commercial-game artwork,
+clubs, players or animation. Full-size field dimensions and formations are facts
+about the sport. The game still uses simplified restart and officiating rules.
 
 ## Clothed body and movement update (2026-12-24)
 

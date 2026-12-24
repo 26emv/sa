@@ -22,9 +22,25 @@ function verifyFile(name,bytes,entry=files[name]){
   assert(entry?.source?.trim() && entry.license,'Missing origin or license for '+name)
   assert.equal(digest(bytes),entry.sha256,'Unreviewed bytes in '+name)
   if(entry.license==='CC0-1.0'){
-    assert(['player-head.js','player-body.js','head-notice.txt'].includes(name),'Unreviewed CC0 source '+name)
+    assert(['player-head.js','player-body.js','player-lod.js','head-notice.txt'].includes(name),'Unreviewed CC0 source '+name)
     assert.equal(entry.source,'MakeHuman base mesh a8bc2d54ff0ac92e78ff71431b1023eda42bf482')
     assert(files['head-notice.txt']?.license==='CC0-1.0')
+    if(name==='player-lod.js'){
+      const lod=JSON.parse(bytes.toString('utf8').split('export default ')[1])
+      assert.deepEqual(Object.keys(lod).sort(),['crowd','match'])
+      for(const [name,level] of Object.entries(lod)){
+        for(const [key,mesh] of Object.entries(level)){
+          const n=key==='h'?mesh.tone.length:mesh.c.length
+          assert(n>=40&&n<(name==='crowd'?400:2500)&&mesh.p.length===3*n)
+          assert(mesh.p.every(v=>Number.isInteger(v)&&Math.abs(v)<22000))
+          assert(mesh.f.length%3===0&&mesh.f.every(v=>Number.isInteger(v)&&v>=0&&v<n))
+          if(key==='h')assert(mesh.tone.every(v=>Number.isInteger(v)&&v>=0&&v<=5))
+          else{assert(mesh.c.every(v=>Number.isInteger(v)&&v>=0&&v<8)&&mesh.b.length===n&&mesh.w.length===n)
+            assert(mesh.b.every(v=>Number.isInteger(v)&&v>=0&&(v>>4)<15&&(v&15)<15))
+            assert(mesh.w.every(v=>Number.isInteger(v)&&v>=0&&v<=255))}
+        }
+      }
+    }
     if(name==='player-body.js'){
       const body=JSON.parse(bytes.toString('utf8').split('export default ')[1])
       const n=body.c.length

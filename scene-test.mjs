@@ -1,4 +1,5 @@
 import {athlete} from './dist/athlete.js'
+import LOD from './dist/assets/player-lod.js'
 import * as Three from './dist/assets/three.module.min.js'
 import {match,step} from './dist/engine.js'
 import {readFileSync} from 'node:fs'
@@ -6,9 +7,9 @@ import assert from 'node:assert/strict'
 let gpu=false,calls=0
 const T={...Three,WebGLRenderer:class {
  shadowMap={};setPixelRatio(){} setSize(){} dispose(){}
- render(scene,camera){scene.updateMatrixWorld();camera.updateMatrixWorld();let meshes=0;scene.traverse(o=>{if(o.isMesh)meshes++;assert(o.matrixWorld.elements.every(Number.isFinite))});assert(meshes>50);let rigs=0;scene.traverse(o=>{if(!o.isSkinnedMesh)return;rigs++;o.skeleton.update();assert(o.skeleton.bones.length===15);assert(o.geometry.attributes.position.count>3000);assert(o.skeleton.boneMatrices.every(Number.isFinite))});assert(rigs>=6);calls++}
+ render(scene,camera){scene.updateMatrixWorld();camera.updateMatrixWorld();let meshes=0;scene.traverse(o=>{if(o.isMesh)meshes++;assert(o.matrixWorld.elements.every(Number.isFinite))});assert(meshes>50);let rigs=0;scene.traverse(o=>{if(!o.isSkinnedMesh)return;rigs++;o.skeleton.update();assert(o.skeleton.bones.length===15);assert(o.geometry.attributes.position.count>1200);assert(o.skeleton.boneMatrices.every(Number.isFinite))});assert(rigs>=6);calls++}
 }}
-const createView=new Function('T','athlete',readFileSync('dist/view.js','utf8').replace(/^import .*\n/gm,'').replace('export function','function')+';return createView')(T,athlete)
+const createView=new Function('T','athlete','LOD',readFileSync('dist/view.js','utf8').replace(/^import .*\n/gm,'').replace('export function','function')+';return createView')(T,athlete,LOD)
 global.Image=class {};global.devicePixelRatio=1
 global.document={createElement(){return {remove(){},getContext(name){if(name==='webgl2')return gpu;return new Proxy({canvas:this,getImageData:()=>({data:new Uint8ClampedArray(2048*1024*4)}),createRadialGradient:()=>({addColorStop(){}})},{get:(o,k)=>o[k]??(()=>{})})}}}}
 for(gpu of [false,true])for(let s=0;s<3;s++){
@@ -74,3 +75,14 @@ for(let n=0;n<240;n++){
 }
 assert(lowFrames>15&&planted>10,'Foot planting must produce stationary stance frames')
 console.log('Soccer leg IK and planted football stance passed:',planted,'of',lowFrames,'low-boot frames')
+
+// The full-match rig uses a lower-cost Blender mesh until the camera approaches.
+const detailMatch=match(0),distanceRig=athlete(new Three.Scene(),detailMatch.p[0],0,0,null,true)
+const lowCount=distanceRig.mesh.geometry.attributes.position.count
+assert(lowCount<4000)
+distanceRig.setDetail(true)
+assert(distanceRig.mesh.geometry.attributes.position.count>15000)
+distanceRig.setDetail(false)
+assert.equal(distanceRig.mesh.geometry.attributes.position.count,lowCount)
+distanceRig.disposeDetail();distanceRig.mesh.geometry.dispose()
+console.log('Blender mesh distance switching verified against the full athlete rig')

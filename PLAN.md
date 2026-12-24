@@ -4,19 +4,19 @@
 
 ## What players should get
 
-Open one link on a computer or phone, pick a sport and start a match without making an account. Offer quick solo matches, a short tournament and private challenges with a friend. Use original athletes, environments, graphics, audio and game presentation. Aim for believable movement, readable action and responsive controls. Current graphics and rules are at prototype scale. Reproducing commercial games or using their athletes, libraries of animations or artwork is outside the plan.
+Open one link on a computer or phone, pick a sport and start a match without making an account. Offer quick solo matches, a short tournament and private challenges with a friend. Use original athletes, environments, graphics, audio and game presentation. Aim for believable movement, readable action and responsive controls. The game now supports full-size 11-a-side soccer and quick five-a-side matches. Its graphics and officiating are still at prototype quality. Reproducing commercial games or using their athletes, libraries of animations or artwork is outside the plan.
 
 ## What works and what still needs evidence
 
 | Area | Built today | What would establish readiness |
 | --- | --- | --- |
-| Soccer | Five per team, aiming, shots, passes, steals and a keeper | Playtest defensive switching, keeper behavior, ball contact and camera framing. Full 11-a-side rules are outside this version. |
+| Soccer | 11 per team on a 105 × 68 m pitch, 4-3-3 formation, direction-aware passes, keeper saves, loose balls, goals and simplified touchline, corner and goal-kick restarts; optional 5v5 | Playtest decisions, animations, device performance and keeper behavior. Add properly implemented offside, fouls, free kicks, penalties, throw-in animations, substitutions and officiating before claiming complete association-football rules. |
 | Basketball | Five per team, timed releases, shot clock and two or three points | Check release timing, contested shots, rebounding and close camera visibility on real screens. Full officiating is absent. |
 | American football | Five per side, snaps, passes, first downs, jukes, interceptions and touchdowns | Test each turnover and all four downs with two people. There is no full playbook, kicking game or 11-player formation. |
 | Solo and shared keyboard | AI, three difficulty levels, two sets of keys, configurable clock and local cup | Finish full matches with both sides, verify final scores, replay, trophies and saved history after reload. |
 | Friends | One host runs the match and sends snapshots. A guest sends controls. Private code or invite link. Local tabs also work. | A same-browser test cannot prove internet play. Test Wi-Fi to cellular and two home networks in both directions. Check timeouts and departures. |
 | Mobile and desktop | Keyboard, touch and gamepad input, adaptive resolution, several cameras and a canvas fallback | Chrome automation exercises desktop and emulated touch. Physical iPhone, Android, Safari, Firefox and gamepad testing are separate. |
-| Visuals | Procedural skinned athletes with articulated legs and arms, shadows, jerseys and sport-specific poses | Measure frame delivery and inspect foot sliding, ball alignment, contact and transitions during real play. A lobby image does not represent in-game rendering. |
+| Visuals | Blender-derived detailed and distance soccer athletes, original turf and fabric, stance anchoring, animated 3D supporters and procedural basketball/gridiron rigs | Measure frame delivery and inspect foot sliding, ball alignment, contact and transitions during real play. A lobby image does not represent in-game rendering. |
 | Saves | Local profile, stats and cup progress | No cloud synchronization, account recovery, league, public matchmaking or ranked play. |
 
 ## Release order
@@ -30,7 +30,7 @@ Open one link on a computer or phone, pick a sport and start a match without mak
 ## What GitHub does on each change
 
 - The game runs in the player's browser. Pages hosts static files. GitHub Actions runs deterministic checks and browser scenarios. GitHub Pages cannot host a persistent live match server. A friend connection depends on peer networking.
-- Use a small pull request into `main`. The `validate` job checks syntax, match rules, the local room handshake, online data validation, scene transforms and the asset policy. The game has no install step. The game files have a 6 MiB budget, including the fallback images and license notices.
+- Use a small pull request into `main`. The `validate` job checks syntax, match rules, the local room handshake, online data validation, scene transforms and the asset policy. The game has no install step. Blender distance assets run only when their recipes change. The game files have a 6 MiB budget, including the fallback images and license notices.
 - For changed assets, Actions compares the shipped third-party files with pinned npm archives. For game changes it launches Chrome on the runner, tests all three sports in desktop WebGL, simulated touch WebGL and touch fallback, then checks a shared keyboard. Changes to rooms or their browser tests also exercise two isolated profiles through public signaling in same-repository pull requests. This uses one machine. A service outage can fail the test.
 - Main pushes repeat inexpensive checks. A manual **Run workflow** runs the complete suite. Old runs on the same branch are canceled. No scheduled AI calls, model API keys, uploaded browser recordings or always-running workers are needed. Read the failed step first. Keep detailed logs and vendor binaries out of AI prompts unless needed.
 - Pages currently publishes the root of `main`. These checks run separately from branch publication. Without a required branch rule, a direct push can still publish even if a test fails.
