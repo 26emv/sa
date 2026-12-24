@@ -1,4 +1,4 @@
-PRO ARENA player head topology
+PRO ARENA player head and clothed body topology
 
 Source: MakeHuman community, base mesh assets (not MakeHuman program code).
 Upstream commit: a8bc2d54ff0ac92e78ff71431b1023eda42bf482
@@ -10,4 +10,5 @@ https://github.com/makehumancommunity/makehuman/blob/a8bc2d54ff0ac92e78ff71431b1
 The source license separates bundled graphical assets, including the base mesh,
 from the program code. Only the CC0 base mesh geometry is used.
 GitHub's Blender head workflow crops the head, refines and triangulates the mesh,
-and generates generic facial colors. The game uses fictional athletes.
+and generates generic facial colors. The body workflow uses the helper garment shell and cropped hands only,
+retargeted to the original rig. The game uses fictional athletes.

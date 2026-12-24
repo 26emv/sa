@@ -48,3 +48,29 @@ state.team=1;state.score[0]++;sound.update(state)
 assert(spoken.at(-1).includes('Goal! Blue'))
 sound.stop()
 console.log('Soccer cameras, crowd, kick and commentary triggers passed')
+
+// Animated soccer rig: exercise slow movement, sprint, direction reversal and a kick.
+// Grounded ankles should sometimes remain almost stationary while the root advances.
+const motion=match(0),rig=athlete(new Three.Scene(),motion.p[0],0,0)
+const p=motion.p[0],ankles=[8,14],oldFeet=[null,null]
+let planted=0,lowFrames=0,maxAdvance=0
+for(let n=0;n<240;n++){
+ const speed=n<18?0:n<110?3.6:n<195?6.5:0
+ const dir=n<160?Math.PI/2:-Math.PI/2
+ p.dir=dir;p.vx=Math.sin(dir)*speed;p.vz=Math.cos(dir)*speed
+ p.x+=p.vx/60;p.z+=p.vz/60;p.kick=n>=203&&n<=222?.32-(n-203)/60:0
+ motion.tick+=1/60
+ rig.animate(motion,1/60);rig.root.updateMatrixWorld(true);rig.mesh.skeleton.update()
+ assert(rig.mesh.skeleton.boneMatrices.every(Number.isFinite))
+ for(let j=0;j<ankles.length;j++){
+  const a=rig.mesh.skeleton.bones[ankles[j]].getWorldPosition(new Three.Vector3())
+  assert(a.y>-.025&&a.y<.64,'Soccer ankle must stay within the ground/swing range')
+  if(oldFeet[j]&&speed>2&&a.y<.13&&oldFeet[j].y<.13&&n<150){
+   const travel=Math.hypot(a.x-oldFeet[j].x,a.z-oldFeet[j].z);maxAdvance=Math.max(maxAdvance,travel)
+   lowFrames++;if(travel<.035)planted++
+  }
+  oldFeet[j]=a
+ }
+}
+assert(lowFrames>15&&planted>10,'Foot planting must produce stationary stance frames')
+console.log('Soccer leg IK and planted football stance passed:',planted,'of',lowFrames,'low-boot frames')

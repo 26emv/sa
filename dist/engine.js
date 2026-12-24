@@ -14,7 +14,7 @@ function reset(g,t,spot,down=1){
  let [u,z]=pos[j]
  g.p.push({x:s===2?clamp(x+d*u,-29.6,29.6):dir*u,z,team,j,vx:0,vz:0,dir:dir===1?Math.PI/2:-Math.PI/2,stride:0,cool:0,dash:0,kick:0,charge:0,energy:1})
  }}
- g.o=g.a[t];g.ball={x,z:0,y:s===2?1.25:.2};g.age=0
+ g.o=g.a[t];g.ball={x,z:0,y:s===2?1.25:s===0?.112:.2};g.age=0
 }
 function announce(g,msg){g.msg=msg;g.wait=1.25;g.events++}
 function score(g,t,n){g.score[t]+=n;reset(g,1-t);announce(g,['Goal!',n+' points!','Touchdown!'][g.s])}
@@ -41,15 +41,15 @@ function release(g,p,pass,aim=0,accuracy=.85){
  hit=Math.random()<clamp(1.08-distance*.045-(1-accuracy)*.73-(pressure?.2:0),.04,.98)
  if(!hit)z=Math.random()<.5?-.55:.55
  }
- let heading=Math.atan2(x-p.x,z-p.z),reach=s===0?.52:.33
+ let heading=Math.atan2(x-p.x,z-p.z),reach=s===0?.43:.33
  g.flight={t:0,duration,x,z,fromX:p.x+reach*Math.sin(heading),fromZ:p.z+reach*Math.cos(heading),target,hit,points,team:p.team};g.o=-1;p.shot=!pass;p.kick=.32;p.charge=0;g.events++
 }
 function airborne(g,dt){
  let f=g.flight,b=g.ball,s=g.s,u=Math.min(1,(f.t+=dt)/f.duration)
  b.x=f.fromX+(f.x-f.fromX)*u;b.z=f.fromZ+(f.z-f.fromZ)*u
- let startHeight=s===0?.145:s===1&&f.points?2.09:s===2?1.62:1.32
- let endHeight=s===1&&f.points?3.05:s===0?.145:1.19
- b.y=startHeight+(endHeight-startHeight)*u+4*u*(1-u)*(f.points?(s===1?1.25+f.duration*.62:1.08):s===2?1.68:s===0?.1:.25)
+ let startHeight=s===0?.112:s===1&&f.points?2.09:s===2?1.62:1.32
+ let endHeight=s===1&&f.points?3.05:s===0?.112:1.19
+ b.y=startHeight+(endHeight-startHeight)*u+4*u*(1-u)*(f.points?(s===1?1.25+f.duration*.62:1.08):s===2?1.68:s===0?.035:.25)
  if(u>.1&&b.y<2.15&&(s!==1||!f.points)){
  let i=g.p.findIndex(p=>p.team!==f.team&&dist(p,b)<(p.j===4&&s===0?1.23:.67))
  if(i>=0){if(s===2){reset(g,1-f.team,b.x);announce(g,'Interception!')}else own(g,i);return}
@@ -160,5 +160,6 @@ export function step(g,inputs,dt){
  if(g.flight){airborne(g,dt);return}
  let p=players[g.o];if(!p)return
  if(s===2&&sign(p.team)*p.x>=L-.05){score(g,p.team,6);return}
- b.x=p.x+Math.sin(p.dir)*(s===0?.62:.36);b.z=p.z+Math.cos(p.dir)*(s===0?.62:.36);b.y=s===0?.21:s===1?.22+Math.abs(Math.sin(g.tick*8))*1.02:1.19
+ let forward=s===0?.37+.15*Math.abs(Math.sin(p.stride)):.36
+ b.x=p.x+Math.sin(p.dir)*forward;b.z=p.z+Math.cos(p.dir)*forward;b.y=s===0?.112:s===1?.22+Math.abs(Math.sin(g.tick*8))*1.02:1.19
 }

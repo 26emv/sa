@@ -47,7 +47,7 @@
     },
     "head-notice.txt": {
       "license": "CC0-1.0",
-      "sha256": "fee32e8ca570b5a7b806c5d2f85934795503d0c1c05c65b87a75bb805461b1a9",
+      "sha256": "b3276cc30d17137742cddf19f03fd9e99488e2d0cb8e13a6792b6c93db59a818",
       "source": "MakeHuman base mesh a8bc2d54ff0ac92e78ff71431b1023eda42bf482"
     },
     "hero0.webp": {
@@ -98,6 +98,11 @@
       "sha256": "7604d8c31bec4f134b0d15c2d80b1d095ea18af005354f439f14291fcd7b4168",
       "source": "peerjs-1.5.5.tgz",
       "upstream": "package/dist/peerjs.min.js"
+    },
+    "player-body.js": {
+      "license": "CC0-1.0",
+      "sha256": "36de63256877711090a10bf7391661013142d1e6c62e1be22ee81f49c2a8f042",
+      "source": "MakeHuman base mesh a8bc2d54ff0ac92e78ff71431b1023eda42bf482"
     },
     "player-head.js": {
       "license": "CC0-1.0",

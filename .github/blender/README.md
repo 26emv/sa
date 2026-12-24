@@ -4,7 +4,7 @@ Render the original asset recipes on the GitHub Actions Blender asset rendering 
 job installs Blender from Ubuntu's signed package repository, executes head.py and render.py in background
 mode, and stores the result and Blender scenes in an artifact. No commercial graphics packs or
 reference-game footage are used. The external MakeHuman base topology is CC0, downloaded
-from a pinned revision and hash-checked; the game includes only the adapted head mesh. The render stage needs no paid API or GPU. The workflow is
+from a pinned revision and hash-checked; the game includes only the adapted head and clothed body topology. The render stage needs no paid API or GPU. The workflow is
 manual on main or automatically runs for changes on the blender-visuals production branch.
 Download the resulting material files, review the rendered images, record their SHA-256 in
 assets.json and approve the inventory in RIGHTS.md before integrating assets into the release.
@@ -19,8 +19,14 @@ posed meshes and vertex colors from the actual athlete rig and renders them in B
 It is a quality-review image, and does not substitute a rendered film for the interactive game.
 
 The current update integrates the Blender-adapted head topology, individual skin colors,
-varied close-fitting hair and original grass and cloth materials. The body rig remains procedural.
-Next visual targets are a high-detail full body rig with anatomically correct hands, varied run/turn/tackle motions, foot planting and ball
-contact, a stadium with tiered crowd LODs, and physical-device frame-rate testing. General
+varied close-fitting hair and original grass and cloth materials. The dedicated Blender athlete body and motion workflow runs body.py to retarget the
+CC0 helper garment shell plus individually modeled hands, then evaluates the live rig
+using body-pose.mjs and renders those evaluated vertices in Blender Cycles. The asset
+has 12,289 body vertices, in addition to the existing head. The actual game uses
+smooth two-link leg IK, foot anchoring, a visual follow-through at release, original
+shader-defined jersey cuffs, and shadowed stadium seating. The workflow preserves
+the source audit and does not regenerate unchanged grass or fabric.
+Next visual targets are more varied locomotion and contact animation, a lower-cost
+stadium crowd LOD with better individual detail, and physical-device frame-rate testing. General
 reference: EA's public gameplay fundamentals discussion identifies animation transitions,
 ball-distance-dependent action choice and responsiveness as important. Create independent designs.
