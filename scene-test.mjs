@@ -26,3 +26,25 @@ for(let s of [1,2])for(let side of [0,1]){
  v.dispose()
 }
 console.log('Baseline and quarterback camera controls verified on both teams')
+const soccer=match(0),broadcast=createView({clientWidth:1280,clientHeight:720,replaceChildren(){}},soccer)
+for(const angle of ['Pitchside','Wide','End line','Tactical','Broadcast']){
+ assert.equal(broadcast.camera(),angle)
+ broadcast.draw(soccer)
+}
+broadcast.dispose()
+
+// Test game cues independently of whether the runner has an installed English voice.
+const spoken=[],starts=[]
+const gain={value:0,setValueAtTime(){},exponentialRampToValueAtTime(){},cancelScheduledValues(){},setTargetAtTime(){}}
+const node=()=>({gain,Q:{},frequency:gain,playbackRate:{},connect(next){return next},start(){starts.push(1)},stop(){},disconnect(){}})
+const ctx={createGain:node,createBuffer:()=>({getChannelData:()=>new Float32Array(16)}),createBufferSource:node,createBiquadFilter:node,createOscillator:node,currentTime:0}
+const createSound=new Function('window','SpeechSynthesisUtterance','settings',readFileSync('dist/app.js','utf8').split('let stadium\n').at(-1)+';return stadiumAudio')({speechSynthesis:{speak(line){spoken.push(line.text)},cancel(){}}},class {constructor(text){this.text=text}},{sound:true})
+const state=match(0),sound=createSound(ctx,state)
+state.time=119.99;sound.update(state);sound.update(state)
+assert.equal(spoken.filter(line=>line.includes('Two minutes')).length,1)
+state.events++;state.flight={points:1};sound.update(state)
+assert.equal(starts.length,6)
+state.team=1;state.score[0]++;sound.update(state)
+assert(spoken.at(-1).includes('Goal! Blue'))
+sound.stop()
+console.log('Soccer cameras, crowd, kick and commentary triggers passed')

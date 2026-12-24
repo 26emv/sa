@@ -16,8 +16,8 @@ function uniform(i,n,s){
 // Cross-sections are specified in metres in the bind pose. Skin weights blend across joints.
 export function athlete(scene,p,i,s){
  const keeper=s===0&&p.j===4,football=s===2,hoops=s===1
- const kit=keeper?(p.team?'#ff9c19':'#00a88e'):p.team?'#de183d':'#125bdf',trim=p.team?'#ffe7bc':'#eefaff'
- const pants=hoops?kit:p.team?'#172442':'#f3f6ff',skin=['#ab6540','#80462b','#d19468','#603421','#cd8860','#82462f','#bf734e','#d69b76','#693621','#a05b38'][i]
+ const kit=keeper?(p.team?'#ff9c19':'#00a88e'):!s?(p.team?'#c51931':'#53aeec'):p.team?'#de183d':'#125bdf',trim=p.team?'#ffe7bc':'#eefaff'
+ const pants=!s&&!keeper?(p.team?'#ac142c':'#f5f7fb'):hoops?kit:p.team?'#172442':'#f3f6ff',skin=['#ab6540','#80462b','#d19468','#603421','#cd8860','#82462f','#bf734e','#d69b76','#693621','#a05b38'][i]
  const hair=i%4===2?'#492d1d':'#201817',boot=['#f0f3f2','#ee5d16','#e2ff40','#151a27','#56e5f7'][i%5]
  const root=new T.Group();scene.add(root)
  const bones=[],rest=[],positions=[],norm=[],color=[],indices=[],weights=[],joints=[],uv=[]
@@ -45,6 +45,10 @@ export function athlete(scene,p,i,s){
      const eyes=Math.exp(-(((y-1.724)/.014)**2))*Math.exp(-(((abs(dx)-.42)/.19)**2))
      shade*=1-.47*eyes;r-=eyes*.05
     }
+    if(style==='kit'&&!s&&!keeper){
+     shade*=.958+.036*sin(42*dx+17*y)+.02*cos(91*y+dx*5)
+     if(p.team&&dz>.5&&abs(dx)>.34&&abs(dx)<.54)paint='#fbefe6'
+    }
     if(style==='hair'){r+=.038*sin(k*643+j*85);shade*=.9+.1*cos(k*11+j)}
     positions.push(x+rx*dx*r,y,z+rz*dz*r)
     base.set(paint).multiplyScalar(shade);color.push(base.r,base.g,base.b)
@@ -70,7 +74,8 @@ export function athlete(scene,p,i,s){
  for(let side of [-1,1]){
   detail(head,skin,.088*side,1.69,-.002,.013,.028,.017)
   detail(head,'#281c19',.036*side,1.735,.105,.026,.004,.004)
-  detail(head,'#211912',.036*side,1.719,.102,.016,.004,.004)
+  detail(head,'#b89580',.036*side,1.719,.102,.016,.005,.004)
+  detail(head,'#251914',.036*side,1.719,.106,.006,.005,.002)
  }
  detail(head,'#62342a',0,1.65,.107,.027,.003,.003)
  let extra=[.018,.042,.006,.029,.003][i%5]

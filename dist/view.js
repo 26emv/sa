@@ -18,7 +18,7 @@ function court({s,L,W}){
  }
  rect(-mw,-mh,2,mh*2,'#102547');rect(L,-mh,2,mh*2,'#102547')
  }else{
- for(let x=-L,i=0;x<L;x+=L/6,i++)rect(x,-W,L/6,2*W,s===0?(i%2?'#538c3e':'#497e36'):(i%2?'#477733':'#487b34'))
+ for(let x=-L,i=0;x<L;x+=L/6,i++)rect(x,-W,L/6,2*W,s===0?(i%2?'#437632':'#38682d'):(i%2?'#477733':'#487b34'))
  for(let i=0;i<80000;i++)rect((Math.random()-.5)*2*L,(Math.random()-.5)*2*W,.04,.09,Math.random()<.5?'#14380021':'#e3ed6017')
  }
  c.save();c.setTransform(1,0,0,1,0,0)
@@ -106,8 +106,8 @@ export function createView(el,g,side=0,local=false){
  const standImage=new Image(),stands=new T.Texture(standImage)
  stands.colorSpace=T.SRGBColorSpace;stands.wrapS=T.RepeatWrapping;stands.anisotropy=4
  standImage.onload=()=>{stands.needsUpdate=true}
- standImage.src='assets/'+(s===1?'indoor':'outdoor')+'.webp'
- const fanMaterial=new T.MeshBasicMaterial({map:stands,color:s===1?0xe0e6fc:0xf1f0f4})
+ if(s!==0)standImage.src='assets/'+(s===1?'indoor':'outdoor')+'.webp'
+ const fanMaterial=new T.MeshBasicMaterial({map:s===0?null:stands,color:s===0?0x101927:s===1?0xe0e6fc:0xf1f0f4})
  const fixtures=[],clocks=[],seating=[]
  for(let d of [-1,1]){
  for(let j=-1;j<=1;j++)box(scene,board,j*mw*.685,.48,d*mh,mw*.68,.96,.18)
@@ -122,7 +122,7 @@ export function createView(el,g,side=0,local=false){
    wall.rotation.order='YXZ';wall.rotation.x=-Math.atan2(slant,drop);wall.rotation.y=axis?-d*pi/2:d>0?pi:0
    const tread=add(scene,new T.Mesh(new T.PlaneGeometry(width*2+2*(j+1)*back,back-slant+.02),new T.MeshBasicMaterial({color:0x132135})),axis?d*(at+(back+slant)/2):0,drop*(j+1),axis?0:d*(at+(back+slant)/2))
    tread.rotation.order='YXZ';tread.rotation.y=wall.rotation.y;tread.rotation.x=-pi/2
-   seating.push({wall,tread,axis,d})
+   seating.push({wall,tread,axis,d,tier:j})
   }
  }
  let first=scene.children.length
@@ -171,7 +171,8 @@ export function createView(el,g,side=0,local=false){
  if(s===1)for(let j=0;j<3;j++){let stripe=add(ball,new T.Mesh(new T.TorusGeometry(.994,.029,4,24),mat('#391b0c')),0,0,0);stripe.rotation.set(j===1?pi/2:0,j===2?pi/2:0,0)}
  ball.scale.multiplyScalar(s===1?.69:s===2?.68:.68);ball.castShadow=true;shadow.scale.multiplyScalar(.68)
  let target=s===2?box(scene,'#ffd52a',0,.035,0,.11,.04,W*2):null
- const drive=side?-1:1,labels=s===0?['Sideline','Close','Wide']:['Broadcast','Close','Wide',s===1?'Baseline':'Quarterback']
+ const animateFans=s===0?terraces(scene,seating,add,mw,mh):null
+ const drive=side?-1:1,labels=s===0?['Broadcast','Pitchside','Wide','End line','Tactical']:['Broadcast','Close','Wide',s===1?'Baseline':'Quarterback']
  let scrimmage=s===2?box(scene,'#1675ff',0,.032,0,.085,.04,W*2):null
  let cx=g.ball.x,cz=g.ball.z,w,h,mode=s&&!local?3:0,zoom=s===0?1.26:1,previous=performance.now(),bx=cx,bz=cz,by=.16,quality=Math.min(devicePixelRatio,1.6),slow=0
  return {label:labels[mode],orient(input){
@@ -208,13 +209,15 @@ export function createView(el,g,side=0,local=false){
   }
  }
  let portrait=w/h<1,pan=1-Math.exp(-(g.flight?10:6.8)*dt),wide=mode===2
- zoom+=([s===0?1.26:1,.73,1.48,1][mode]-zoom)*(1-Math.exp(-5*dt))
+ zoom+=([s===0?1.26:1,.73,1.64,1,1.72][mode]-zoom)*(1-Math.exp(-5*dt))
  let dist=(s===1?14:s===2?21:18)*zoom*(portrait?1.35:1)
  let lookX=bx+(owner?.vx||0)*.15,lookZ=bz+(owner?.vz||0)*.12
  if(mode===3&&s===1&&g.team===side)lookX+=drive*Math.min(1.75,(L-drive*bx)*.11)
  const limit=Math.max(L*.35,L-dist*.19*Math.min(w/h,2))
  cx+=((mode===3?lookX:Math.max(-limit,Math.min(limit,lookX)))-cx)*pan;cz+=(lookZ*(wide?.64:mode===3&&!portrait?.66:.86)-cz)*pan
  let tilt=.51+.12*zoom+Math.max(0,zoom-1)*.17
+ if(!s&&mode===4)tilt=1.29
+ if(!s&&mode===1)tilt=.24
  if(mode===3){
   let hoops=s===1,away=g.team!==side,back=(hoops?10.6:12.7)*(portrait?1.38:1),height=(hoops?7.3:7.7)*(portrait?1.33:1)
   let advance=away?-.8:hoops?Math.min(5.55,(L-drive*cx)*.38):3.7
@@ -224,8 +227,10 @@ export function createView(el,g,side=0,local=false){
   camera.position.set(cx,dist*Math.sin(tilt)+.74,cz+dist*Math.cos(tilt));camera.lookAt(cx,.73,cz)
  }
  sun.position.set(cx-24,30,cz+16);sun.target.position.set(cx,0,cz)
+ animateFans?.(g,dt)
  for(let section of seating){
   const hide=section.axis?camera.position.x*section.d>mw-1:camera.position.z*section.d>mh-1
+  if(section.fans)section.fans.visible=!hide
   section.tread.visible=section.wall.visible=!hide
  }
  r.render(scene,camera)
@@ -263,4 +268,69 @@ function flat(el,g,field,mw,mh){
  }
  circ(g.ball.x,g.ball.z,.18,'#07152377');circ(g.ball.x,g.ball.z-g.ball.y,.16,g.s?'#ff982f':'white');c.restore()
  },dispose(){c.canvas.remove()}}
+}
+
+// Each row shares one articulated fan mesh. Instance transforms and colors vary by seat.
+function terraces(scene,sections,add,L,W){
+ const clock={value:0},roar={value:0},positions=[],normals=[],parts=[],indices=[]
+ function oval(x,y,z,w,h,l,material,arm=0){
+  const sphere=new T.SphereGeometry(1,arm?4:6,arm?3:4),p=sphere.attributes.position,base=positions.length/3
+  for(let j=0;j<p.count;j++){
+   let a=p.getX(j),b=p.getY(j),c=p.getZ(j)
+   positions.push(x+a*w,y+b*h,z+c*l)
+   normals.push(a,b,c);parts.push(material,arm)
+  }
+  for(let n of sphere.index.array)indices.push(n+base)
+  sphere.dispose()
+ }
+ oval(0,1.07,0,.24,.42,.155,0)
+ oval(0,1.59,.025,.115,.155,.126,1)
+ oval(0,1.68,-.005,.122,.09,.13,2)
+ for(let d of [-1,1]){
+  oval(.108*d,.42,0,.099,.425,.119,3)
+  oval(.24*d,1.16,.025,.079,.23,.08,0,d)
+  oval(.25*d,.89,.113,.053,.154,.092,1,d)
+  oval(.25*d,.763,.185,.052,.077,.054,1,d)
+ }
+ const geo=new T.BufferGeometry()
+ for(const [key,array,n] of [['position',positions,3],['normal',normals,3],['part',parts,2]])geo.setAttribute(key,new T.Float32BufferAttribute(array,n))
+ geo.setIndex(indices)
+ const mat=new T.MeshLambertMaterial()
+ mat.onBeforeCompile=shader=>{
+  Object.assign(shader.uniforms,{fanTime:clock,cheer:roar})
+  shader.vertexShader='attribute vec2 part; uniform float fanTime,cheer;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
+   vec3 seat=instanceMatrix[3].xyz;
+   float seed=fract(sin(dot(seat,vec3(41.7,113.3,77.1)))*413.27);
+   float phase=seed*62.8+fanTime*(2.0+seed*2.0);
+   float up=smoothstep(.73,1.,seed+.12*sin(phase*.45)+cheer);
+   vec3 transformed=position;
+   if(part.y!=0.){
+    float a=part.y*up*(2.64+.32*sin(phase*2.));
+    transformed.xy=mat2(cos(a),sin(a),-sin(a),cos(a))*(position.xy-vec2(.21*part.y,1.31))+vec2(.21*part.y,1.31);
+   }
+   transformed.x+=.048*sin(phase)*position.y;
+   transformed.y+=.022*sin(phase*2.)+up*.14*abs(sin(phase));
+   if(part.x>.5)vColor.xyz=part.x<1.5?mix(vec3(.14,.06,.033),vec3(.83,.47,.29),fract(seed*9.)):part.x<2.5?vec3(.031,.019,.015):vec3(.035,.05,.08);
+  `)
+ }
+ const colors=[0x315ba8,0xb62940,0xe7e5da,0x283348,0x476392,0x842537,0xcc9224,0x151923]
+ for(const section of sections){
+  const {axis,d,tier}=section,rows=5,span=(axis?W:L)+(tier+.4)*3.85,n=Math.floor(span*2/(.65+tier*.07))
+  const fans=new T.InstancedMesh(geo,mat,n*rows),pose=new T.Object3D()
+  for(let i=0;i<n*rows;i++){
+   const row=Math.floor(i/n),x=(i%n-(n-1)/2)*(.65+tier*.07),depth=(axis?L:W)+tier*3.85+row*.60
+   pose.position.set(axis?d*depth:x,tier*5.66+row*1.12+.85,axis?x:d*depth)
+   pose.rotation.y=section.wall.rotation.y+(Math.random()-.5)*.5
+   pose.scale.set(.96,.88+Math.random()*.2,.95)
+   if(i%n%25===0)pose.scale.setScalar(.001)
+   pose.updateMatrix();fans.setMatrixAt(i,pose.matrix)
+   fans.setColorAt(i,new T.Color(colors[Math.floor(Math.random()*colors.length)]).multiplyScalar(.55+Math.random()*.45))
+  }
+  section.fans=fans;scene.add(fans)
+ }
+ let goals=0
+ return (g,dt)=>{
+  const total=g.score[0]+g.score[1]
+  clock.value+=dt;roar.value=total>goals?1:Math.max(0,roar.value-dt*.32);goals=total
+ }
 }
