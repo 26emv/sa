@@ -274,7 +274,7 @@ function flat(el,g,field,mw,mh){
 function terraces(scene,sections,add,L,W){
  const clock={value:0},roar={value:0},positions=[],normals=[],parts=[],indices=[]
  function oval(x,y,z,w,h,l,material,arm=0){
-  const sphere=new T.SphereGeometry(1,6,4),p=sphere.attributes.position,base=positions.length/3
+  const sphere=new T.SphereGeometry(1,arm?4:6,arm?3:4),p=sphere.attributes.position,base=positions.length/3
   for(let j=0;j<p.count;j++){
    let a=p.getX(j),b=p.getY(j),c=p.getZ(j)
    positions.push(x+a*w,y+b*h,z+c*l)
@@ -315,11 +315,11 @@ function terraces(scene,sections,add,L,W){
  }
  const colors=[0x315ba8,0xb62940,0xe7e5da,0x283348,0x476392,0x842537,0xcc9224,0x151923]
  for(const section of sections){
-  const {axis,d,tier}=section,rows=5,span=(axis?W:L)+(tier+.4)*3.85,n=Math.floor(span*2/.65)
+  const {axis,d,tier}=section,rows=5,span=(axis?W:L)+(tier+.4)*3.85,n=Math.floor(span*2/(.65+tier*.07))
   const fans=new T.InstancedMesh(geo,mat,n*rows),pose=new T.Object3D()
   for(let i=0;i<n*rows;i++){
-   const row=Math.floor(i/n),x=(i%n-(n-1)/2)*.65,depth=(axis?L:W)+tier*3.85+row*.60
-   pose.position.set(axis?d*depth:x,tier*5.66+row*1.12,axis?x:d*depth)
+   const row=Math.floor(i/n),x=(i%n-(n-1)/2)*(.65+tier*.07),depth=(axis?L:W)+tier*3.85+row*.60
+   pose.position.set(axis?d*depth:x,tier*5.66+row*1.12+.85,axis?x:d*depth)
    pose.rotation.y=section.wall.rotation.y+(Math.random()-.5)*.5
    pose.scale.set(.96,.88+Math.random()*.2,.95)
    if(i%n%25===0)pose.scale.setScalar(.001)
