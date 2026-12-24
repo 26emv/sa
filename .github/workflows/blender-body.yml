@@ -1,0 +1,47 @@
+name: Blender athlete body and motion
+on:
+  push:
+    branches: [blender-athletes]
+    paths: ['.github/blender/body.py', '.github/blender/body-preview.py', '.github/blender/body-pose.mjs', '.github/workflows/blender-body.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: athlete-render-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  body:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - name: Install Blender
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install --no-install-recommends -y blender webp
+          blender --version
+      - name: Verify CC0 geometry and retarget clothed body
+        run: |
+          mkdir -p "$RUNNER_TEMP/body"
+          cd "$RUNNER_TEMP/body"
+          curl --fail --retry 2 -L 'https://raw.githubusercontent.com/makehumancommunity/makehuman/a8bc2d54ff0ac92e78ff71431b1023eda42bf482/makehuman/data/3dobjs/base.obj' -o base.obj
+          curl --fail --retry 2 -L 'https://raw.githubusercontent.com/makehumancommunity/makehuman/a8bc2d54ff0ac92e78ff71431b1023eda42bf482/LICENSE.md' -o original-license.md
+          echo 'edd99571ca62698f78c943fd4fffb159a413c315fa0d4819d3cec5cadaf8b4f1  original-license.md' | sha256sum -c
+          blender -b -t 6 --python-exit-code 1 --python "$GITHUB_WORKSPACE/.github/blender/body.py" -- "$RUNNER_TEMP/body"
+          cp player-body.js "$GITHUB_WORKSPACE/dist/assets/player-body.js"
+          sha256sum player-body.js
+      - name: Evaluate actual gameplay skinning and render motion review
+        run: |
+          node .github/blender/body-pose.mjs "$RUNNER_TEMP/body/poses.json"
+          blender -b -t 6 --python-exit-code 1 --python .github/blender/body-preview.py -- "$RUNNER_TEMP/body" "$GITHUB_WORKSPACE/dist/assets/turf.webp"
+          cwebp -quiet -q 86 "$RUNNER_TEMP/body/motion.png" -o "$RUNNER_TEMP/body/motion.webp"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: blender-body-motion
+          path: |
+            ${{ runner.temp }}/body/player-body.js
+            ${{ runner.temp }}/body/motion.webp
+            ${{ runner.temp }}/body/motion.blend
+          retention-days: 14

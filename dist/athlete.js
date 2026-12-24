@@ -1,7 +1,8 @@
 import * as T from './assets/three.module.min.js'
 import HEAD from './assets/player-head.js'
+import BODY from './assets/player-body.js'
 const {sin,cos,PI,abs,min,max}=Math,clamp=(x,a=0,b=1)=>max(a,min(b,x)),mix=(a,b,t)=>a+(b-a)*t
-const tau=PI*2,angle=a=>Math.atan2(sin(a),cos(a))
+const tau=PI*2,angle=a=>Math.atan2(sin(a),cos(a)),smoothKick=t=>t*t*(3-2*t)
 const names=['VEGA','KING','ROSSI','SANTOS','COLE','SILVA','BANKS','PARK','MILLS','CRUZ']
 function uniform(i,n,s){
  const c=document.createElement('canvas');c.width=512;c.height=256
@@ -67,9 +68,9 @@ export function athlete(scene,p,i,s,weave=null){
  }
  const chest=y=>blend(hip,spine,(y-.99)/.24)
  const trunk=[[.985,.154,.116,0,0,.65],[1.006,.179,.124],[1.04,.173,.126],[1.064,.177,.12],[1.11,.16,.112],[1.16,.159,.115],[1.21,.171,.12],[1.28,.189,.128],[1.35,.209,.136,0,.006],[1.405,.221,.143,0,.009],[1.45,.226,.138],[1.49,.222,.128],[1.51,.204,.115],[1.53,.164,.104],[1.547,.112,.094],[1.558,.081,.08],[1.559,.054,.055]]
- loft(trunk.map(([y,x,z,...a])=>[y,x*width,z*width,...a]),(y,dx,dz)=>y>1.546||y>1.48&&abs(dx)>.85?trim:kit,chest,32,'kit')
+ if(s!==0)loft(trunk.map(([y,x,z,...a])=>[y,x*width,z*width,...a]),(y,dx,dz)=>y>1.546||y>1.48&&abs(dx)>.85?trim:kit,chest,32,'kit')
  const neck=y=>blend(spine,head,(y-1.52)/.12)
- loft(s===0?[[1.52,.083,.08,0,0,.62],[1.57,.064,.068],[1.61,.062,.069,0,.006]]:[[1.52,.083,.08,0,0,.62],[1.57,.068,.072],[1.62,.062,.069,0,.006,.62],[1.665,.072,.075,0,.01]],skin,neck)
+ if(s!==0)loft(s===0?[[1.52,.083,.08,0,0,.62],[1.57,.064,.068],[1.61,.062,.069,0,.006]]:[[1.52,.083,.08,0,0,.62],[1.57,.068,.072],[1.62,.062,.069,0,.006,.62],[1.665,.072,.075,0,.01]],skin,neck)
  if(s===0){
   const start=positions.length/3,baseSkin=new T.Color(skin)
   for(let k=0;k<HEAD.tone.length;k++){
@@ -113,12 +114,13 @@ export function athlete(scene,p,i,s,weave=null){
   for(let y of [1.631,1.685])detail(head,'#253041',0,y,.143,.129,.008,.014)
   for(let d of [-1,1])detail(head,'#202935',d*.087,1.67,.145,.007,.059,.009)
  }
- loft([[.853,.143,.105],[.89,.174,.136],[.94,.185,.139],[1,.17,.118],[1.024,.158,.11]],pants,hip,24,'shorts')
+ if(s!==0)loft([[.853,.143,.105],[.89,.174,.136],[.94,.185,.139],[1,.17,.118],[1.024,.158,.11]],pants,hip,24,'shorts')
  for(let side of [-1,1]){
   let sx=side*shoulder,hx=side*.096
   const upper=bone(spine,sx,1.47),elbow=bone(upper,sx,1.15),hand=bone(elbow,sx,.888)
   const thigh=bone(hip,hx,.96),knee=bone(thigh,hx,.512),ankle=bone(knee,hx,.088)
   sides.push({side,upper,elbow,hand,thigh,knee,ankle})
+  if(s===0)continue
   const armWeights=y=>y<.98?blend(hand,elbow,(y-.85)/.075):y>1.425?blend(upper,spine,(y-1.425)*6):blend(elbow,upper,(y-1.08)/.14)
   let arm=[[.872,.032,.028],[.91,.033,.031],[.971,.039,.041],[1.035,.049,.053],[1.08,.052,.058],[1.116,.043,.048],[1.15,.042,.046],[1.182,.047,.049],[1.241,.057,.063],[1.295,.06,.068],[1.359,.058,.064],[1.405,.07,.076],[1.456,.081,.088],[1.495,.074,.077],[1.526,.052,.052],[1.54,.006,.006]]
   loft(arm.map(([y,x,z])=>[y,x,z,sx,y<1.15?.008:-.003]),(y)=>y>.91&&y<.98&&(i+side)%3===0?trim:skin,armWeights)
@@ -134,6 +136,30 @@ export function athlete(scene,p,i,s,weave=null){
   const sock=hoops?.247:.484
   loft([...leg.filter(row=>row[0]<sock),[sock-.018,hoops?.046:.057,.063],[sock,hoops?.047:.058,.063]].sort((a,b)=>a[0]-b[0]).map(([y,x,z,o])=>[y,x+.003,z+.004,hx,o]),y=>hoops||y>sock-.025||y<sock-.045&&y>sock-.064?trim:kit,legWeights)
   loft([[.006,.053,.143,.076],[.021,.059,.15,.076],[.036,.058,.151,.076],[.06,.057,.141,.067],[.081,.052,.108,.037],[.11,.049,.075,.009],[.126,.045,.059],[.132,.038,.046]].map(([y,x,z,o])=>[y,x,z,hx,o]),(y,x)=>y<.03?'#1a2030':abs(x)>.9&&y>.05&&y<.082?trim:boot,ankle,18)
+ }
+ if(s===0){
+  const start=positions.length/3,base=new T.Color(),palette=[skin,kit,kit,trim,pants,kit,boot,'#22242a']
+  for(let k=0;k<BODY.c.length;k++){
+   const x=BODY.p[k*3]*.0001,y=BODY.p[k*3+1]*.0001,z=BODY.p[k*3+2]*.0001,tone=BODY.c[k]
+   positions.push(x,y,z)
+   const glove=keeper&&tone===0&&y<.925&&abs(x)>.13&&y>.68
+   base.set(glove?trim:palette[tone])
+   if(tone===1||tone===2||tone===4){
+    // Low-amplitude folds and shaded seams on the original kit.
+    base.multiplyScalar(.95+.035*sin(x*81+y*56)+.021*sin(z*113+y*31))
+    if(tone===1&&p.team&&z>.025&&y>1.41+x*.14&&y<1.435+x*.14)base.set('#e8c6b8')
+   }
+   if(tone===6){
+    if(y<.048)base.lerp(new T.Color('#252a33'),.35)
+    if(z>.05&&z<.12&&y>.075&&abs(Math.sin(z*390))>.8)base.multiplyScalar(.76)
+   }
+   color.push(base.r,base.g,base.b)
+   const b=BODY.b[k],w=BODY.w[k]/255
+   joints.push(b>>4,b&15,0,0);weights.push(1-w,w,0,0)
+   if(tone===1){let u=.25+Math.atan2(x,z)/tau;uv.push(u<0?u+1:u,clamp((y-.97)/.6))}
+   else uv.push(.01,.01)
+  }
+  for(const j of BODY.f)indices.push(start+j)
  }
  const geometry=new T.BufferGeometry()
  for(let [k,v,n] of [['position',positions,3],['color',color,3],['skinWeight',weights,4],['skinIndex',joints,4],['uv',uv,2]])geometry.setAttribute(k,k==='skinIndex'?new T.Uint16BufferAttribute(v,n):new T.Float32BufferAttribute(v,n))
@@ -162,6 +188,27 @@ export function athlete(scene,p,i,s,weave=null){
  else mesh.scale.setScalar((hoops?1.071:1)*[1,.983,1.035,.994,1.02][i%5])
  const halo=new T.Mesh(new T.RingGeometry(.45,.492,56),new T.MeshBasicMaterial({color:p.team?0xff536a:0x62eaff,side:T.DoubleSide}));halo.rotation.x=-PI/2;halo.position.y=.018;root.add(halo)
  const marker=new T.Mesh(new T.ConeGeometry(.105,.15,4),new T.MeshBasicMaterial({color:p.team?0xff5467:0x5bddff}));marker.rotation.z=PI;marker.position.y=2.2;root.add(marker)
+ const feet=sides.map(({side})=>({side,x:p.x,z:p.z,grounded:false,initialized:false}))
+ const down=new T.Vector3(0,-1,0),forwardAxis=new T.Vector3(0,0,1)
+ const inverseHip=new T.Quaternion(),inverseLeg=new T.Quaternion(),chain=new T.Quaternion(),basis=new T.Matrix4()
+ // Two-link IK with a consistent forward knee pole, including lateral targets.
+ function solveLeg(limb,target,toe){
+  const {thigh,knee,ankle}=limb,h=bones[hip]
+  const aim=new T.Vector3(target.x,target.y,target.z).sub(h.position).applyQuaternion(inverseHip).sub(bones[thigh].position)
+  const len=clamp(aim.length(),.20,.869),d=aim.lengthSq()>1e-8?aim.normalize():down.clone()
+  const pole=forwardAxis.clone().addScaledVector(d,-forwardAxis.dot(d)).normalize()
+  if(pole.lengthSq()<.1)pole.set(0,0,1)
+  const along=(.448**2+len**2-.424**2)/(2*len),rise=Math.sqrt(max(0,.448**2-along**2))
+  const upper=d.clone().multiplyScalar(along).addScaledVector(pole,rise).normalize()
+  const x=pole.clone().cross(d).normalize(),y=upper.clone().negate(),z=x.clone().cross(y).normalize()
+  basis.makeBasis(x,y,z);bones[thigh].quaternion.setFromRotationMatrix(basis)
+  const bend=Math.acos(clamp((len**2-.448**2-.424**2)/(2*.448*.424),-1,1))
+  bones[knee].rotation.set(bend,0,0)
+  // Planted soles stay level with the grass, while a swinging foot can roll.
+  chain.copy(h.quaternion).multiply(bones[thigh].quaternion).multiply(bones[knee].quaternion)
+  inverseLeg.copy(chain).invert()
+  bones[ankle].quaternion.setFromEuler(new T.Euler(toe,0,0)).premultiply(inverseLeg)
+ }
  let blocking=0,yaw=p.dir,phase=0,lean=0,speed=0,clock=i,raise=0,carry=0,def=0,previous=-1
  root.position.set(p.x,0,p.z)
  function animate(g,dt){
@@ -181,7 +228,7 @@ export function athlete(scene,p,i,s,weave=null){
   yaw+=reset?turn:clamp(turn*damp(13),-dt*10,dt*10)
   root.rotation.y=yaw
   lean=mix(lean,clamp(turn,-1,1)*pace,damp(8))
-  phase+=dt*tau*clamp(speed/(1.65+speed*.256),0,2.61)
+  phase+=dt*tau*clamp(speed/(s===0?1.02+speed*.218:1.65+speed*.256),0,s===0?3.1:2.61)
   let stride=sin(phase),bounce=cos(2*phase)
   let release=clamp(q.kick/.32),swing=sin(PI*release),jump=hoops&&q.shot?swing*.35:0
   carry=mix(carry,has?1:0,damp(18));def=mix(def,attack?0:1,damp(8))
@@ -190,12 +237,53 @@ export function athlete(scene,p,i,s,weave=null){
   let contest=hoops&&!attack&&Math.hypot(q.x-g.ball.x,q.z-g.ball.z)<2.25&&((g.p[g.o]?.charge||0)>.12||g.flight?.points)?1:0
   blocking=mix(blocking,contest,damp(19));let reach=clamp((q.catchTime||0)/.32)
   let crouch=set*.24+def*(1-pace*.7)*.093+windup*.082
-  const hipY=.946-crouch+pace*(.014+.032*bounce-.029*run)+.008*sin(clock*3.7)
+  let hipY=s===0?.912-crouch*.35+.012*pace*bounce-.024*run:.946-crouch+pace*(.014+.032*bounce-.029*run)+.008*sin(clock*3.7)
+  const goals=[]
+  if(s===0){
+   const sc=sin(yaw),cc=cos(yaw),strideDuty=.55-.19*run
+   const local=(x,z)=>({x:(cc*(x-root.position.x)-sc*(z-root.position.z))/mesh.scale.x,z:(sc*(x-root.position.x)+cc*(z-root.position.z))/mesh.scale.z})
+   const world=(x,z)=>({x:root.position.x+cc*x*mesh.scale.x+sc*z*mesh.scale.z,z:root.position.z-sc*x*mesh.scale.x+cc*z*mesh.scale.z})
+   for(const f of feet){
+    const cycle=((phase/tau+(f.side===1?0:.5))%1+1)%1,stance=cycle<strideDuty
+    const neutral=world(f.side*.112,.015)
+    const lead=.18+.12*run,foot=world(f.side*.112,lead)
+    if(reset||speed<.32||!f.initialized){f.x=neutral.x;f.z=neutral.z;f.grounded=false;f.initialized=true}
+    let target,roll=0
+    if(speed<.32){target={x:f.side*.112,y:.088,z:.015}}
+    else if(stance){
+     if(!f.grounded){f.x=foot.x;f.z=foot.z}
+     f.grounded=true
+     const a=local(f.x,f.z)
+     // Release a stretched stance gradually instead of allowing hyperextension.
+     const travel=Math.hypot(a.x-f.side*.096,a.z),limit=.39
+     if(travel>limit){const scale=limit/travel,shift=world(f.side*.096+(a.x-f.side*.096)*scale,a.z*scale);f.x=shift.x;f.z=shift.z}
+     const l=local(f.x,f.z);target={x:l.x,y:.088,z:l.z}
+     hipY=min(hipY,.088+Math.sqrt(max(.63,.857**2-(l.z*l.z+(l.x-f.side*.096)**2))))
+    }else{
+     f.grounded=false
+     const t=clamp((cycle-strideDuty)/(1-strideDuty)),u=t*t*(3-2*t)
+     const back=local(f.x,f.z)
+     target={x:mix(clamp(back.x,f.side*.112-.12,f.side*.112+.12),f.side*.112,u),z:mix(clamp(back.z,-.40,.25),lead,u),y:.088+sin(t*PI)*(.115+.13*run)}
+     roll=sin(t*PI)*(.18+.22*run)
+    }
+    // The release event remains immediate for responsive controls. Its first
+    // animation frames place the right boot near the moving ball, then follow through.
+    if(f.side===1&&q.kick>0){
+     const t=1-clamp(q.kick/.32),hit=1-smoothKick(t)
+     target.x=mix(target.x,.12,hit);target.z=mix(target.z,.31+.17*sin(PI*t),hit)
+     target.y=mix(target.y,.114+.18*sin(PI*t),hit);roll=mix(roll,-.16-.4*sin(PI*t),hit)
+     f.grounded=false
+    }
+    goals.push([target,roll])
+   }
+  }
   bones[hip].position.set(.026*stride*pace,hipY+jump,0)
   bones[hip].rotation.set(0,-stride*.14*pace,-lean*.21)
   bones[spine].rotation.set(.055+.42*set+.25*run+.1*pace+crouch*1.6+.005*sin(clock*3.8),stride*.35*pace+(football?.32*swing:0),-lean*.12+(q.bump||0))
   bones[head].rotation.set(-.05-.21*run-.38*set-.07*pace,-stride*.17*pace+clamp(turn,-.5,.5),lean*.16)
-  for(let {side,upper,elbow,hand,thigh,knee,ankle} of sides){
+  inverseHip.copy(bones[hip].quaternion).invert()
+  for(let limb of sides){
+   const {side,upper,elbow,hand,thigh,knee,ankle}=limb
    const f=phase+(side===1?0:PI),a=sin(f),lift=max(0,cos(f)),drag=max(0,-sin(f))
    let z=.021+pace*(.24+.148*run)*a,footY=.088+pace*lift*(.14+.18*run+.13*drag)
    if(cos(f)<0){
@@ -211,6 +299,7 @@ export function athlete(scene,p,i,s,weave=null){
    bones[thigh].rotation.set(thighPitch,0,side*(.078+.14*def*(1-pace)-.052*pace))
    bones[knee].rotation.x=bend
    bones[ankle].rotation.x=-thighPitch-bend+lift*pace*(.36+.55*drag)+kick*.32
+   if(s===0)solveLeg(limb,...goals[side===-1?0:1])
    let pump=a*pace,arm=.06+pump*(.55+.5*run),fore=-.26-pace*(1.08+.22*a)-def*.29
    let spread=.14+.07*pace+def*(1-pace*.6)*.76
    if(football&&side===1){arm=mix(arm,-.36,carry);fore=mix(fore,-1.97,carry)}
