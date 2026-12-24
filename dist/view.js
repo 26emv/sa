@@ -79,7 +79,37 @@ export function createView(el,g,side=0,local=false){
  }
  const box=(...a)=>shape(a[0],'box',...a.slice(1)),orb=(...a)=>shape(a[0],'ball',...a.slice(1)),rod=(...a)=>shape(a[0],'rod',...a.slice(1))
  function tex(canvas){let t=new T.CanvasTexture(canvas);t.colorSpace=T.SRGBColorSpace;t.anisotropy=4;return t}
+ const materialTextures=[]
+ function bakedMaterial(name,repeatX,repeatY,srgb=false){
+  const image=new Image(),t=new T.Texture(image)
+  t.wrapS=t.wrapT=T.RepeatWrapping;t.repeat.set(repeatX,repeatY);t.anisotropy=8
+  if(srgb)t.colorSpace=T.SRGBColorSpace
+  image.onload=()=>{t.needsUpdate=true}
+  image.src='assets/'+name+'.webp'
+  materialTextures.push(t);return t
+ }
+ let weave=null, turf=null
  let surface=new T.MeshBasicMaterial({map:tex(c)})
+ if(s===0){
+  r.toneMapping=T.ACESFilmicToneMapping;r.toneMappingExposure=1.17
+  turf=bakedMaterial('turf',2*mw,2*mh,true)
+  weave=bakedMaterial('weave',5,4)
+  surface=new T.MeshStandardMaterial({map:surface.map,roughness:.95,bumpMap:turf,bumpScale:.013})
+  // The painted markings stay in the original pitch texture. Blend in the Blender turf
+  // with continuous metre-scale UVs and hardware mip filtering.
+  surface.onBeforeCompile=shader=>{
+   shader.uniforms.turfTexture={value:turf}
+   shader.uniforms.turfSpan={value:new T.Vector2(2*mw,2*mh)}
+   shader.fragmentShader='uniform sampler2D turfTexture; uniform vec2 turfSpan;\n'+shader.fragmentShader.replace('#include <map_fragment>',`
+    #include <map_fragment>
+    vec3 grass=texture2D(turfTexture, vMapUv*turfSpan).rgb;
+    float mask=smoothstep(.015,.078,diffuseColor.g-max(diffuseColor.r,diffuseColor.b));
+    float stripe=.71+1.7*clamp(diffuseColor.g,0.,.23);
+    // Work in linear color. Keep pitch markings sharp at broadcast distance.
+    diffuseColor.rgb=mix(diffuseColor.rgb,grass*stripe,.72*mask);
+   `)
+  }
+ }
  if(s===1)surface.onBeforeCompile=shader=>{
   shader.vertexShader='varying vec3 courtPos;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\ncourtPos=(modelMatrix*vec4(position,1.)).xyz;')
   shader.fragmentShader='varying vec3 courtPos;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`vec3 refl=reflect(normalize(courtPos-cameraPosition),vec3(0.,1.,0.));
@@ -90,17 +120,17 @@ export function createView(el,g,side=0,local=false){
    outgoingLight+=vec3(.85,.91,1.)*(broad*(.045+glint*.22)+.035*glint);
    #include <opaque_fragment>`)
  }
- let ground=add(scene,new T.Mesh(new T.PlaneGeometry(2*mw,2*mh,16,16),surface),0,0,0);ground.rotation.x=-pi/2
+ let ground=add(scene,new T.Mesh(new T.PlaneGeometry(2*mw,2*mh,16,16),surface),0,0,0);ground.rotation.x=-pi/2;ground.receiveShadow=s===0
  let shadePlane=add(scene,new T.Mesh(ground.geometry,new T.ShadowMaterial({opacity:.41,color:0x041429,transparent:true,depthWrite:false})),0,.006,0)
- shadePlane.rotation.x=-pi/2;shadePlane.receiveShadow=true
+ shadePlane.rotation.x=-pi/2;shadePlane.receiveShadow=true;shadePlane.visible=s!==0
  r.shadowMap.enabled=true;r.shadowMap.type=T.PCFSoftShadowMap
  scene.background=new T.Color('#0b1526');scene.fog=new T.FogExp2('#0a1730',.006)
- scene.add(new T.HemisphereLight(0xe6f0ff,0xccbfa9,1.38))
- let sun=add(scene,new T.DirectionalLight(0xfff4de,2.5),-12,15,8)
+ scene.add(new T.HemisphereLight(0xe6f0ff,0xccbfa9,s===0?1.12:1.38))
+ let sun=add(scene,new T.DirectionalLight(0xfff4de,s===0?2.25:2.5),-12,15,8)
  sun.castShadow=true;sun.shadow.mapSize.set(2048,2048)
  Object.assign(sun.shadow.camera,{left:-24,right:24,top:23,bottom:-23,near:.1,far:82});sun.shadow.camera.updateProjectionMatrix()
  sun.shadow.bias=-.00028;sun.shadow.normalBias=.022;sun.shadow.radius=2;scene.add(sun.target)
- add(scene,new T.DirectionalLight(0xc5dfff,1.52),7,8,-12)
+ add(scene,new T.DirectionalLight(0xc5dfff,s===0?.85:1.52),7,8,-12)
  let ad=canvas(1024,64);ad.fillStyle='#0b3286';ad.fillRect(0,0,1024,64);ad.fillStyle='white';ad.font='italic bold 35px Arial';ad.textAlign='center';ad.fillText('PRO ARENA      ///      PRO ARENA      ///      PRO ARENA',512,47)
  let board=new T.MeshBasicMaterial({map:tex(ad.canvas)})
  const standImage=new Image(),stands=new T.Texture(standImage)
@@ -129,8 +159,22 @@ export function createView(el,g,side=0,local=false){
  if(s===0){
  for(let z of [-3.45,3.45])rod(scene,'white',d*L,1.3,z,.085,2.6,.085)
  box(scene,'white',d*L,2.6,0,.14,.13,7)
- let net=new T.MeshBasicMaterial({color:0xe4eeff,transparent:true,opacity:.38,wireframe:true})
- add(scene,new T.Mesh(new T.BoxGeometry(1.4,2.57,6.9,5,9,23),net),d*(L+.7),1.29,0)
+ // Net has open mouth and square openings, sloping roof and rear support.
+ const threads=[],seg=(x,y,z,X,Y,Z)=>threads.push(d*(L+x),y,z,d*(L+X),Y,Z)
+ for(let j=0;j<=30;j++){let z=(j/30-.5)*6.9
+  seg(.04,2.58,z,1.24,1.93,z);seg(1.24,1.93,z,1.65,.04,z)
+ }
+ for(let k=0;k<=10;k++){
+  let t=k/10,x=1.24+.41*t,y=1.93*(1-t)+.04*t
+  seg(x,y,-3.45,x,y,3.45)
+ }
+ for(let k=1;k<=6;k++){let x=k/6*1.24,y=2.58-.65*k/6;seg(x,y,-3.45,x,y,3.45)}
+ for(let z of [-3.45,3.45]){
+  for(let k=0;k<=12;k++){let y=k/12*2.58;seg(.04,y,z,y>1.93?(2.58-y)/.65*1.24:1.24+.41*(1.93-y)/1.93,y,z)}
+  for(let k=1;k<=6;k++){let x=k*.25;seg(x,.04,z,x,x<=1.24?2.58-.65*x/1.24:1.93*(1-(x-1.24)/.41),z)}
+ }
+ const net=new T.BufferGeometry();net.setAttribute('position',new T.Float32BufferAttribute(threads,3))
+ scene.add(new T.LineSegments(net,new T.LineBasicMaterial({color:0xe0e6df,transparent:true,opacity:.65})))
  }else if(s===1){
  box(scene,'#152444',d*(L+.6),1.65,0,.28,3.3,.34);box(scene,'#ddeaff',d*(L-.25),3.32,0,1.8,.12,.14)
  box(scene,new T.MeshBasicMaterial({color:0xcfeaff,transparent:true,opacity:.65}),d*(L-1.15),3.46,0,.09,1.1,1.86)
@@ -147,7 +191,7 @@ export function createView(el,g,side=0,local=false){
  fixtures.push({d,pieces:scene.children.slice(first)})
  }
  const shadowMat=new T.MeshBasicMaterial({color:0x001023,transparent:true,opacity:.35})
- let models=g.p.map((p,i)=>athlete(scene,p,i,s))
+ let models=g.p.map((p,i)=>athlete(scene,p,i,s,weave))
  let contact=canvas(128,128),grad=contact.createRadialGradient(64,64,0,64,64,64)
  grad.addColorStop(0,'rgba(4,9,17,.55)');grad.addColorStop(.45,'rgba(3,6,12,.21)');grad.addColorStop(1,'rgba(1,3,7,0)')
  contact.fillStyle=grad;contact.fillRect(0,0,128,128)
@@ -234,7 +278,7 @@ export function createView(el,g,side=0,local=false){
   section.tread.visible=section.wall.visible=!hide
  }
  r.render(scene,camera)
- },dispose(){sun.shadow.dispose();scene.traverse(o=>{o.skeleton?.dispose();o.geometry?.dispose();o.material?.map?.dispose();o.material?.dispose();if(o.isInstancedMesh)o.dispose()});r.dispose();web.remove()}}
+ },dispose(){sun.shadow.dispose();materialTextures.forEach(t=>t.dispose());scene.traverse(o=>{o.skeleton?.dispose();o.geometry?.dispose();o.material?.map?.dispose();o.material?.dispose();if(o.isInstancedMesh)o.dispose()});r.dispose();web.remove()}}
 }
 function flat(el,g,field,mw,mh){
  const c=canvas(1500,850),atlas=new Image();atlas.src='assets/team'+g.s+'.webp';el.replaceChildren(c.canvas)

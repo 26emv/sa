@@ -45,6 +45,11 @@
       "source": "fontsource-variable-inter-5.3.2.tgz",
       "upstream": "package/LICENSE"
     },
+    "head-notice.txt": {
+      "license": "CC0-1.0",
+      "sha256": "fee32e8ca570b5a7b806c5d2f85934795503d0c1c05c65b87a75bb805461b1a9",
+      "source": "MakeHuman base mesh a8bc2d54ff0ac92e78ff71431b1023eda42bf482"
+    },
     "hero0.webp": {
       "license": "project",
       "sha256": "848510092eba44fa63d46d0966cb65ec30d440cf69839a03ae76ab61db411729",
@@ -94,6 +99,11 @@
       "source": "peerjs-1.5.5.tgz",
       "upstream": "package/dist/peerjs.min.js"
     },
+    "player-head.js": {
+      "license": "CC0-1.0",
+      "sha256": "bef4f1b20185cea5d136156fab41f8cf54e7a567f3b5cecb2ae60a479624244e",
+      "source": "MakeHuman base mesh a8bc2d54ff0ac92e78ff71431b1023eda42bf482"
+    },
     "sdp-3.2.0.tgz.LICENSE.txt": {
       "license": "MIT",
       "sha256": "798e82590af6a84bfbde3d6bb0fb9162c519edf16122404fea00acefdc55cbd9",
@@ -132,6 +142,16 @@
       "sha256": "c1157dbb008db918a784b2aaca98f8e6c41453f203a8bc15c2f21ab5f4c5e98f",
       "source": "three-0.175.0.tgz",
       "upstream": "package/build/three.module.min.js"
+    },
+    "turf.webp": {
+      "license": "project",
+      "sha256": "811aa356a56f08ed72e7c9c3ede2113a9fd18ed011d056bfde1c055e9fd2f1a0",
+      "source": "Original Blender Cycles material rendered on GitHub Actions from .github/blender/render.py; run 51677661277"
+    },
+    "weave.webp": {
+      "license": "project",
+      "sha256": "d0b57ebde18527eb95db2aa47ca1365e6dd8fe3a9d8ca8b827605a5caac5d6c0",
+      "source": "Original Blender Cycles material rendered on GitHub Actions from .github/blender/render.py; run 51677661277"
     },
     "webrtc-adapter-9.0.1.tgz.LICENSE.txt": {
       "license": "BSD-3-Clause",

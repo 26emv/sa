@@ -50,6 +50,8 @@ const button=(page,name)=>page.getByRole('button',{name,exact:true})
 async function play(touch,flat){
   const page=await pageFor(touch,flat)
   const press=el=>touch?el.tap():el.click()
+  const renderedAssets=new Set()
+  page.on('response',r=>{if(r.ok())renderedAssets.add(new URL(r.url()).pathname.split('/').at(-1))})
   for(const [i,sport] of ['Soccer','Basketball','Gridiron'].entries()){
     await press(page.locator('.card').nth(i))
     assert((await page.locator('#title').innerText()).toLowerCase().includes(sport.toLowerCase()))
@@ -72,6 +74,9 @@ async function play(touch,flat){
     assert.notEqual(await page.locator('#camera').innerText(),before)
     const time=await page.locator('#time').innerText()
     await page.waitForFunction(t=>document.querySelector('#time').innerText!==t,time)
+    if(!i&&!flat){
+      assert(renderedAssets.has('turf.webp') && renderedAssets.has('weave.webp'),'Blender assets must load in soccer gameplay')
+    }
     if(process.env.SHOTS)await page.screenshot({path:process.env.SHOTS+'/'+sport+(flat?'-flat':touch?'-touch':'')+'.jpg'})
     await press(page.locator('#pause'))
     await press(button(page,'Resume'))

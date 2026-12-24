@@ -21,8 +21,20 @@ const csp="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inlin
 function verifyFile(name,bytes,entry=files[name]){
   assert(entry?.source?.trim() && entry.license,'Missing origin or license for '+name)
   assert.equal(digest(bytes),entry.sha256,'Unreviewed bytes in '+name)
-  if(entry.license==='project'){
-    assert(/^(hero[012]|card[012]|team[012]|indoor|outdoor)\.webp$/.test(name))
+  if(entry.license==='CC0-1.0'){
+    assert(['player-head.js','head-notice.txt'].includes(name),'Unreviewed CC0 source '+name)
+    assert.equal(entry.source,'MakeHuman base mesh a8bc2d54ff0ac92e78ff71431b1023eda42bf482')
+    assert(files['head-notice.txt']?.license==='CC0-1.0')
+    if(name==='player-head.js'){
+      const source=bytes.toString('utf8')
+      const head=JSON.parse(source.split('export default ')[1])
+      assert(head.p.length===3*head.tone.length && head.tone.length<15000 && head.tone.length>2000)
+      assert(head.f.length%3===0 && head.f.every(i=>Number.isInteger(i)&&i>=0&&i<head.tone.length))
+      assert(head.p.every(v=>Number.isFinite(v)&&Math.abs(v)<2.2))
+      assert(head.tone.every(i=>Number.isInteger(i)&&i>=0&&i<=5))
+    }
+  }else if(entry.license==='project'){
+    assert(/^(hero[012]|card[012]|team[012]|indoor|outdoor|turf|weave)\.webp$/.test(name))
     assert(bytes.subarray(0,4).toString()==='RIFF' && bytes.subarray(8,12).toString()==='WEBP')
   }else{
     assert.equal(required[entry.source],entry.license,'Unexpected license for '+name)
