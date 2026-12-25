@@ -14,9 +14,9 @@ function court({s,L,W,n}){
  if(s===1){
  for(let j=0;j<100;j++)for(let x=-L-Math.random()*2.3;x<L;x+=2.3){
  let z=-W+j*.15
- rect(x,z,2.31,.155,'hsl(35 57% '+(70+Math.random()*10)+'%)')
- rect(x,z,2.3,.009,'#69431b42')
- for(let k=0;k<10;k++)rect(x+Math.random()*.8,z+Math.random()*.14,Math.random()*1.45,.01,k%2?'#ae783322':'#ffffef24')
+ rect(x,z,2.31,.155,'hsl(35 57% '+(62+Math.random()*15)+'%)')
+ rect(x,z,2.3,.012,'#69431b5c');rect(x,z,.015,.15,'#7a4d2c55')
+ for(let k=0;k<10;k++)rect(x+Math.random()*.8,z+Math.random()*.14,Math.random()*1.45,.01,k%2?'#ae783340':'#ffffef32')
  }
  rect(-mw,-mh,2,mh*2,'#102547');rect(L,-mh,2,mh*2,'#102547')
  }else{
@@ -72,6 +72,28 @@ function court({s,L,W,n}){
  c.fillStyle='#ffffff96';c.font='italic bold '+(s?'.92':'1.25')+'px Arial';c.fillText('PRO ARENA',0,-W-1)
  return {c:c.canvas,mw,mh}
 }
+// Same Blender-derived turf colour for the ground and every close range blade.
+// Coordinates are metres, not camera-relative; the paint and mowing pattern stay put.
+const turfGLSL=`
+ uniform sampler2D turfTexture;
+ uniform vec2 turfSpan;
+ vec3 paintedTurf(vec3 paint,vec2 metres){
+  vec2 rotated=mat2(.824,.566,-.566,.824)*metres;
+  vec3 grassA=texture2D(turfTexture,metres).rgb;
+  vec3 grassB=texture2D(turfTexture,rotated*.71+vec2(.31,.72)).rgb;
+  float fieldVariation=sin(metres.x*.73+sin(metres.y*.39))*sin(metres.y*.47+metres.x*.14);
+  float fineVariation=sin(metres.x*2.21+metres.y*.73)*sin(metres.y*1.73-metres.x*.41);
+  vec3 grass=mix(grassA,grassB,.46+.22*fieldVariation);
+  float mask=smoothstep(.015,.078,paint.g-max(paint.r,paint.b));
+  float stripe=.63+2.25*clamp(paint.g,0.,.23);
+  float worn=sin(metres.x*.29+2.*sin(metres.y*.26))*cos(metres.y*.51+.68*sin(metres.x*.44));
+  float blade=texture2D(turfTexture,rotated*2.37+vec2(.71,.29)).g;
+  grass*=3.75*stripe*(.93+.16*fieldVariation+.057*fineVariation);
+  grass=mix(grass,vec3(.087,.111,.044)*(stripe+.10),.10*smoothstep(.44,.93,worn));
+  grass*=.91+.38*blade;
+  return mix(paint,grass,.82*mask)*mix(.96+.10*clamp(grass.g*4.,0.,1.),1.,mask);
+ }
+`
 export function createView(el,g,side=0,local=false){
  let {s,L,W}=g,{c,mw,mh}=court(g),full=s===0&&g.n===11,r,web=document.createElement('canvas')
  if(!web.getContext('webgl2',{antialias:true}))return flat(el,g,c,mw,mh)
@@ -105,38 +127,20 @@ export function createView(el,g,side=0,local=false){
   surface.onBeforeCompile=shader=>{
    shader.uniforms.turfTexture={value:turf}
    shader.uniforms.turfSpan={value:new T.Vector2(2*mw,2*mh)}
-   shader.fragmentShader='uniform sampler2D turfTexture; uniform vec2 turfSpan;\n'+shader.fragmentShader.replace('#include <map_fragment>',`
+   shader.fragmentShader=turfGLSL+shader.fragmentShader.replace('#include <map_fragment>',`
     #include <map_fragment>
-    vec2 metres=vMapUv*turfSpan;
-    // Rotate and offset a second sample. Continuous derivatives retain mip filtering
-    // and eliminate the checkerboard that was visible at broadcast distance.
-    vec2 rotated=mat2(.824,.566,-.566,.824)*metres;
-    vec3 grassA=texture2D(turfTexture,metres).rgb;
-    vec3 grassB=texture2D(turfTexture,rotated*.71+vec2(.31,.72)).rgb;
-    float fieldVariation=sin(metres.x*.73+sin(metres.y*.39))*sin(metres.y*.47+metres.x*.14);
-    float fineVariation=sin(metres.x*2.21+metres.y*.73)*sin(metres.y*1.73-metres.x*.41);
-    vec3 grass=mix(grassA,grassB,.46+.22*fieldVariation);
-    float mask=smoothstep(.015,.078,diffuseColor.g-max(diffuseColor.r,diffuseColor.b));
-    float stripe=.63+2.25*clamp(diffuseColor.g,0.,.23);
-    float worn=sin(metres.x*.29+2.*sin(metres.y*.26))*cos(metres.y*.51+.68*sin(metres.x*.44));
-    float blade=texture2D(turfTexture,rotated*2.37+vec2(.71,.29)).g;
-    grass*=3.75*stripe*(.93+.16*fieldVariation+.057*fineVariation);
-    grass=mix(grass,vec3(.087,.111,.044)*(stripe+.10),.10*smoothstep(.44,.93,worn));
-    grass*=.91+.38*blade;
-    // Mowing bands stay broad and the paint breaks up subtly over blades.
-    diffuseColor.rgb=mix(diffuseColor.rgb,grass,.82*mask);
-    diffuseColor.rgb*=mix(.96+.10*clamp(grass.g*4.,0.,1.),1.,mask);
+    diffuseColor.rgb=paintedTurf(diffuseColor.rgb,vMapUv*turfSpan);
    `)
   }
  }
- if(s===1){surface=new T.MeshStandardMaterial({map:surface.map,roughness:.33,metalness:.04});surface.onBeforeCompile=shader=>{
+ if(s===1){surface=new T.MeshStandardMaterial({map:surface.map,roughness:.40,metalness:.018});surface.onBeforeCompile=shader=>{
   shader.vertexShader='varying vec3 courtPos;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\ncourtPos=(modelMatrix*vec4(position,1.)).xyz;')
   shader.fragmentShader='varying vec3 courtPos;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`vec3 refl=reflect(normalize(courtPos-cameraPosition),vec3(0.,1.,0.));
    vec2 spot=courtPos.xz+refl.xz*9.0/max(refl.y,.1);
    float broad=exp(-pow(abs(length(spot*vec2(.75,1.))-9.)/2.,2.));
    vec2 leds=mod(spot+1.8,3.6)-1.8;
    float glint=exp(-dot(leds,leds)*1.7);
-   outgoingLight+=vec3(.85,.91,1.)*(broad*(.045+glint*.22)+.035*glint);
+   outgoingLight+=vec3(.85,.91,1.)*(broad*(.030+glint*.16)+.024*glint);
    #include <opaque_fragment>`)
  }
  }
@@ -221,7 +225,7 @@ export function createView(el,g,side=0,local=false){
    const strip=new T.PlaneGeometry(width*2+2*(j+1)*back,Math.hypot(drop,slant)+.04,12,1),uv=strip.getAttribute('uv')
    for(let n=0;n<uv.count;n++)uv.setXY(n,uv.getX(n)*(width+back*(j+1))*2/(rise*3.6),(j+uv.getY(n))/tiers)
    let wall=add(scene,new T.Mesh(strip,fanMaterial),axis?d*(at+slant/2):0,drop*(j+.5),axis?0:d*(at+slant/2))
-   wall.rotation.order='YXZ';wall.rotation.x=-Math.atan2(slant,drop);wall.rotation.y=axis?-d*pi/2:d>0?pi:0
+   wall.name='Occluding stand backing';wall.visible=false;wall.rotation.order='YXZ';wall.rotation.x=-Math.atan2(slant,drop);wall.rotation.y=axis?-d*pi/2:d>0?pi:0
    const tread=add(scene,new T.Mesh(new T.PlaneGeometry(width*2+2*(j+1)*back,back-slant+.02),new T.MeshBasicMaterial({color:0x132135})),axis?d*(at+(back+slant)/2):0,drop*(j+1),axis?0:d*(at+(back+slant)/2))
    tread.rotation.order='YXZ';tread.rotation.y=wall.rotation.y;tread.rotation.x=-pi/2
    seating.push({wall,tread,axis,d,tier:j,drop,back,width,depth:at})
@@ -329,21 +333,57 @@ export function createView(el,g,side=0,local=false){
  }
  if(s===1)for(let j=0;j<3;j++){let stripe=add(ball,new T.Mesh(new T.TorusGeometry(.994,.029,4,24),mat('#391b0c')),0,0,0);stripe.rotation.set(j===1?pi/2:0,j===2?pi/2:0,0)}
  ball.scale.multiplyScalar(s===1?.69:s===2?.68:.52);ball.castShadow=true;shadow.scale.multiplyScalar(s===0?.52:.68)
- // Real close-range blades supplement the baked Blender turf. The local
- // patch is only drawn for pitchside/player cameras, preserving broadcast cost.
- let grassPatch=null
+ // Dense, short curved leaves share the field colour and painted markings.
+ // Wrap a fixed world-space lattice around the camera target instead of dragging
+ // random spikes across the field. Leaves shrink at the edge and never cast shadows.
+ let grassPatch=null,grassCentre={value:new T.Vector2()},grassSpan=new T.Vector2(10,8)
  if(s===0){
-  const blade=new T.BufferGeometry()
-  blade.setAttribute('position',new T.Float32BufferAttribute([-.006,0,0,.006,0,0,.002,.034,.009,0,0,-.009,0,0,.009,-.007,.029,.001],3))
-  blade.setAttribute('color',new T.Float32BufferAttribute([.055,.108,.025,.055,.108,.025,.13,.23,.053,.045,.091,.018,.045,.091,.018,.12,.21,.049],3))
-  blade.computeVertexNormals()
-  const material=new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,roughness:.96})
-  grassPatch=new T.InstancedMesh(blade,material,14000)
-  let seed=9713;const rand=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296),o=new T.Object3D()
-  for(let i=0;i<grassPatch.count;i++){
-   o.position.set((rand()-.5)*14,.007,(rand()-.5)*12);o.rotation.set(0,rand()*pi*2,0);o.scale.setScalar(.6+rand()*.81);o.updateMatrix();grassPatch.setMatrixAt(i,o.matrix)
+  const blade=new T.BufferGeometry(),vertices=[],normals=[]
+  function leaf(x,z,angle,height,width,bend){
+   const cs=Math.cos(angle),sn=Math.sin(angle)
+   const v=(across,up,forward)=>[x+cs*across-sn*forward,up,z+sn*across+cs*forward]
+   const a=v(-width,0,0),b=v(width,0,0),c=v(-width*.68,height*.55,bend*.30),d=v(width*.68,height*.55,bend*.30),e=v(0,height,bend)
+   vertices.push(...a,...b,...c,...c,...b,...d,...c,...d,...e)
+   // Mown leaf normals share the upwards bias of the baked canopy. Prevent dark,
+   // oversized silhouettes from steep blades in hard directional light.
+   for(let i=0;i<9;i++)normals.push(sn*.12,.993,-cs*.12)
   }
-  grassPatch.name='Close range grass';grassPatch.receiveShadow=true;grassPatch.visible=false;scene.add(grassPatch)
+  leaf(-.007,0,.33,.027,.0018,.007);leaf(.005,.004,2.1,.021,.0016,.006)
+  blade.setAttribute('position',new T.Float32BufferAttribute(vertices,3))
+  blade.setAttribute('normal',new T.Float32BufferAttribute(normals,3))
+  const material=new T.MeshStandardMaterial({side:T.DoubleSide,roughness:.96})
+  material.onBeforeCompile=shader=>{
+   Object.assign(shader.uniforms,{turfTexture:{value:turf},turfSpan:{value:new T.Vector2(2*mw,2*mh)},fieldPaint:{value:surface.map},grassCentre,grassSpan:{value:grassSpan},pitchBounds:{value:new T.Vector2(L,W)}})
+   shader.vertexShader='uniform vec2 grassCentre,grassSpan,pitchBounds; varying vec2 grassMetres; varying float grassHeight;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
+    #include <begin_vertex>
+    vec3 base=instanceMatrix[3].xyz;
+    vec2 shift=floor((grassCentre-base.xz+.5*grassSpan)/grassSpan)*grassSpan;
+    vec3 offset=vec3(shift.x,0.,shift.y);
+    vec2 world=base.xz+shift;
+    vec2 edge=.5*grassSpan-abs(world-grassCentre);
+    vec2 boundary=pitchBounds-abs(world);
+    float fade=smoothstep(0.,1.1,min(edge.x,edge.y))*smoothstep(0.,.15,min(boundary.x,boundary.y));
+    transformed.y*=fade;
+    // Convert the periodic world offset into the rotated/scaled instance space.
+    transformed.x+=dot(instanceMatrix[0].xyz,offset)/dot(instanceMatrix[0].xyz,instanceMatrix[0].xyz);
+    transformed.z+=dot(instanceMatrix[2].xyz,offset)/dot(instanceMatrix[2].xyz,instanceMatrix[2].xyz);
+    grassMetres=world;
+    grassHeight=position.y;
+   `)
+   shader.fragmentShader=turfGLSL+'uniform sampler2D fieldPaint; varying vec2 grassMetres; varying float grassHeight;\n'+shader.fragmentShader.replace('#include <map_fragment>',`
+    vec2 uv=vec2(.5+grassMetres.x/turfSpan.x,.5-grassMetres.y/turfSpan.y);
+    vec3 paint=texture2D(fieldPaint,uv).rgb;
+    diffuseColor.rgb=paintedTurf(paint,uv*turfSpan)*(.99+.12*clamp(grassHeight/.027,0.,1.));
+   `).replace('#include <normal_fragment_begin>','#include <normal_fragment_begin>\nnormal *= faceDirection;')
+  }
+  grassPatch=new T.InstancedMesh(blade,material,16000)
+  let seed=9713;const rand=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296),o=new T.Object3D()
+  // Regular jittered spacing avoids sparse clumps; two leaves per instance.
+  for(let i=0;i<grassPatch.count;i++){
+   o.position.set(((i%160+rand())/160-.5)*grassSpan.x,.002,(((Math.floor(i/160)%50)*2+Math.floor(i/8000)+rand())/100-.5)*grassSpan.y)
+   o.rotation.set(0,rand()*pi*2,0);o.scale.setScalar(.70+rand()*.61);o.updateMatrix();grassPatch.setMatrixAt(i,o.matrix)
+  }
+  grassPatch.name='Close range grass';grassPatch.receiveShadow=true;grassPatch.visible=false;grassPatch.frustumCulled=false;scene.add(grassPatch)
  }
  let target=s===2?box(scene,'#ffd52a',0,.035,0,.11,.04,W*2):null
  const animateFans=terraces(scene,seating,add,mw,mh,full,s)
@@ -421,14 +461,14 @@ export function createView(el,g,side=0,local=false){
   for(let i=0;i<models.length;i++){models[i].setDetail(close.has(i));models[i].mesh.castShadow=near.find(a=>a.i===i).dist<73}
  }
  sun.position.set(cx-18,32,cz+15);sun.target.position.set(cx,0,cz)
- if(grassPatch){grassPatch.visible=mode===1||mode===5;grassPatch.position.set(Math.max(-L+7,Math.min(L-7,lookX)),0,Math.max(-W+6,Math.min(W-6,lookZ)))}
+ if(grassPatch){grassPatch.visible=mode===1||mode===5;grassCentre.value.set(Math.max(-L,Math.min(L,lookX)),Math.max(-W,Math.min(W,lookZ)));grassPatch.count=limited||portrait?8000:16000}
  animateFans?.(g,dt)
  for(let section of seating){
   const hide=section.axis?camera.position.x*section.d>mw-1:camera.position.z*section.d>mh-1
   if(section.fans)section.fans.visible=!hide
   if(section.seats)section.seats.visible=!hide
   if(section.structure)section.structure.visible=!hide
-  section.tread.visible=section.wall.visible=!hide
+  section.tread.visible=!hide;section.wall.visible=false
  }
  for(let {axis,d,group} of canopies)group.visible=!(axis?camera.position.x*d>mw-1:camera.position.z*d>mh-1)
  r.render(scene,camera)
@@ -518,18 +558,28 @@ function terraces(scene,sections,add,L,W,full=false,sport=0){
    vec3 seat=instanceMatrix[3].xyz;
    float seed=fract(sin(dot(seat,vec3(41.7,113.3,77.1)))*413.27);
    float phase=seed*62.8+fanTime*(2.0+seed*2.0);
-   float up=smoothstep(.73,1.,seed+.12*sin(phase*.45)+cheer);
+   float response=smoothstep(.40,.92,fract(seed*7.31));
+   float stand=smoothstep(.78,.92,fract(seed*12.53)+cheer*response*.65+.035*sin(phase*.45));
+   float up=smoothstep(.76,.99,seed+cheer*response*.70+.07*sin(phase*.45))*stand;
+   float sit=1.-stand;
    vec3 transformed=position;
    if(abs(part.y)>.01){
     float a=part.y*up*(2.64+.32*sin(phase*2.));
     vec2 shoulder=vec2(.21*sign(part.y),1.31);
     transformed.xy=mat2(cos(a),sin(a),-sin(a),cos(a))*(position.xy-shoulder)+shoulder;
    }
-   // Supporters are mostly seated, with independent stand-and-cheer transitions.
-   float sit=smoothstep(.21,.66,fract(seed*12.53))*(1.-smoothstep(.12,.70,cheer))*(1.-up*.8);
-   float lower=clamp(position.y/.92,0.,1.);
-   transformed.y-=sit*.39*lower;
-   transformed.z+=sit*.19*sin(lower*3.14159);
+   // Actual sitting posture: lower the pelvis onto the chair, rotate the
+   // thighs forward and keep the lower legs and shoes near the concrete tread.
+   // Unlike compressing the whole body, the seated torso retains its length.
+   float thigh=clamp((.96-position.y)/.448,0.,1.);
+   float shin=clamp((.512-position.y)/.424,0.,1.);
+   transformed.y+=sit*(-.50+.43*thigh+.07*shin);
+   transformed.z+=sit*(.39*thigh-.03*shin);
+   if(abs(part.y)>.01){
+    float forearm=clamp((1.24-position.y)/.40,0.,1.);
+    transformed.z+=sit*.13*forearm;
+    transformed.y+=sit*.035*forearm;
+   }
    transformed.x+=.029*sin(phase)*position.y;
    float glance=.10*sin(phase*.34+seed*39.);
    if(position.y>1.38) transformed.x+=glance*(position.y-1.38);
@@ -541,7 +591,7 @@ function terraces(scene,sections,add,L,W,full=false,sport=0){
   `)
  }
  const colors=[0x294979,0x9d233b,0xe0d7c7,0x293344,0x7190a0,0x883646,0xa47732,0x171c21,0x405f50,0x76737d,0x2b3b50,0x194f6c,0xcdbca0]
- const seatGeometry=new T.BoxGeometry(.49,.41,.095),seatMaterial=new T.MeshStandardMaterial({color:0x273e59,roughness:.77})
+ const seatGeometry=new T.BoxGeometry(.49,.48,.095),seatMaterial=new T.MeshStandardMaterial({color:0x29455e,roughness:.77})
  const seatBaseGeo=new T.BoxGeometry(.49,.10,.45),concreteGeo=new T.BoxGeometry(1,1,1)
  const concreteMat=new T.MeshStandardMaterial({color:0x475568,roughness:.95})
  const nosingMat=new T.MeshStandardMaterial({color:0xb7b3a5,roughness:.83})
@@ -560,7 +610,9 @@ function terraces(scene,sections,add,L,W,full=false,sport=0){
   for(let row=0;row<rows;row++){
    const platform=depth+row*rowDepth
    const floor=tier*drop+row*rowRise+.14
-   place(steps,row,0,floor-.20,platform+rowDepth*.5,axis?rowDepth:span*2,.40,axis?span*2:rowDepth)
+   // Solid risers fill the space below each tread; the former sloped backing
+   // must remain hidden because it intersects the bent seated geometry.
+   place(steps,row,0,floor-(rowRise+.14)/2,platform+rowDepth*.5,axis?rowDepth:span*2,rowRise+.14,axis?span*2:rowDepth)
    place(nosing,row,0,floor+.01,platform+.035,axis?.065:span*2,.035,axis?span*2:.065)
   }
   let k=0
@@ -571,7 +623,7 @@ function terraces(scene,sections,add,L,W,full=false,sport=0){
     place(rails,k++,x,floor+.40,platform+.22,.035,.80,.035)
    }
   }
-  structure.add(steps,nosing,rails)
+  steps.name='Solid seating risers';structure.add(steps,nosing,rails)
   for(let i=0;i<n*rows;i++){
    const row=Math.floor(i/n),col=i%n,x=(col-(n-1)/2)*spacing,platform=depth+row*rowDepth
    const floor=tier*drop+row*rowRise+.14,at=platform+rowDepth*.57,aisle=col%22===0||col%22===1
