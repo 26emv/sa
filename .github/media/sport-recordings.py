@@ -31,7 +31,7 @@ for name,author,ident,start,channels,rate in sources:
             peak=max(range(0,len(samples)-width,width),key=lambda i:sum(v*v for v in samples[i:i+width]))
             start=max(0,peak/16000-.065);duration=.36 if name=='bounce' else .48
         args=['ffmpeg','-nostdin','-v','error','-y','-ss',str(start),'-i',str(tmp),'-vn','-map_metadata','-1','-ac',str(channels),'-ar','32000']
-        if duration:args+=['-t',str(duration),'-af','afade=t=out:st='+str(duration-.06)+':d=.06']
+        if duration:args+=['-t',str(duration),'-af','afade=t=out:st='+str(duration-.06)+':d=0.06']
         args+=['-codec:a','libmp3lame','-b:a',str(rate)+'k',str(dest)]
         subprocess.run(args,check=True); tmp.unlink()
         print(name,'READY',dest.stat().st_size,flush=True)

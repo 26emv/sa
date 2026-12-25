@@ -8,12 +8,8 @@ with zipfile.ZipFile(source) as z:
     entries=[i for i in z.infolist() if pathlib.PurePosixPath(i.filename).suffix.lower()=='.bvh' and not i.filename.startswith('__MACOSX/')]
     print('BVH_ENTRIES',json.dumps([i.filename for i in entries]),flush=True)
     def pick(term):
-        # ACCAD names clips with an alphanumeric trial prefix. Exclude transitions.
-        choices=[]
-        for i in entries:
-            stem=pathlib.PurePosixPath(i.filename).stem.lower()
-            words=re.sub('[^a-z0-9]+',' ',stem).strip().split()
-            if words==[term] or (words and words[-1]==term and len(words)<=3 and all(re.fullmatch(r'[a-z]?\d+',s) for s in words[:-1])):choices.append(i)
+        approved={'walk':'Male1_B3_Walk.bvh','run':'Male1_C03_Run.bvh','stand':'Male1_A1_Stand.bvh'}
+        choices=[i for i in entries if i.filename==approved[term]]
         if len(choices)!=1:raise RuntimeError('Ambiguous/missing '+term+': '+str([i.filename for i in choices]))
         return choices[0]
     report={'archive_sha256':digest(source.read_bytes()),'source':'https://accad.osu.edu/sites/accad.osu.edu/files/Male1_bvh.zip','license':'CC-BY-3.0','clips':{}}
