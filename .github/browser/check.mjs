@@ -4,7 +4,7 @@ import {createServer} from 'node:http'
 import {readFile} from 'node:fs/promises'
 import {once} from 'node:events'
 
-const types={js:'text/javascript',html:'text/html',css:'text/css',webp:'image/webp',woff2:'font/woff2',txt:'text/plain'}
+const types={js:'text/javascript',html:'text/html',css:'text/css',webp:'image/webp',woff2:'font/woff2',txt:'text/plain',mp3:'audio/mpeg'}
 const server=createServer(async (req,res)=>{
   const path=new URL(req.url,'http://localhost').pathname.replace(/\/$/,'/index.html')
   if(path==='/favicon.ico')return res.writeHead(204).end()
@@ -38,6 +38,13 @@ async function pageFor(touch,flat){
       return type==='webgl2'?null:get.call(this,type,...args)
     }
   })
+  await page.addInitScript(()=>{
+    window.decodedClips=0
+    const decode=AudioContext.prototype.decodeAudioData
+    AudioContext.prototype.decodeAudioData=function(data,...args){
+      return decode.call(this,data,...args).then(b=>{window.decodedClips++;return b})
+    }
+  })
   await page.goto(base)
   await page.waitForURL(base+'dist/')
   await page.locator('.card').last().waitFor()
@@ -62,6 +69,7 @@ async function play(touch,flat){
     const canvas=page.locator('#arena canvas')
     assert(await canvas.evaluate((el,flat)=>!!el.getContext(flat?'2d':'webgl2'),flat))
     const before=await page.locator('#camera').innerText()
+    if(!i)await page.waitForFunction(()=>window.decodedClips>=4)
     if(!i&&!flat){
       assert(await page.evaluate(()=>['player-body.js','player-lod.js'].every(name=>performance.getEntriesByType('resource').some(r=>r.name.endsWith('/assets/'+name)))),'Reviewed full and distance meshes must load locally')
       if(process.env.SHOTS)await page.screenshot({path:process.env.SHOTS+'/Soccer-broadcast'+(touch?'-touch':'')+'.jpg'})
@@ -83,6 +91,13 @@ async function play(touch,flat){
       assert(renderedAssets.has('turf.webp') && renderedAssets.has('weave.webp'),'Blender assets must load in soccer gameplay')
     }
     if(process.env.SHOTS)await page.screenshot({path:process.env.SHOTS+'/'+sport+(flat?'-flat':touch?'-touch':'')+'.jpg'})
+    if(!i&&!flat&&!touch){
+      for(const label of ['Wide','End line','Tactical','Player close']){
+        await press(page.locator('#camera'));assert.equal(await page.locator('#camera').innerText(),label)
+      }
+      await page.waitForTimeout(850)
+      if(process.env.SHOTS)await page.screenshot({path:process.env.SHOTS+'/Soccer-player-close.jpg'})
+    }
     await press(page.locator('#pause'))
     await press(button(page,'Resume'))
     await press(page.locator('#pause'))

@@ -2,7 +2,13 @@
 
 The release target is original game content and permitted redistribution of the listed third-party files. A match against this inventory verifies bytes. It cannot decide ownership, similarity, trademark clearance, consent or whether an image resembles a real person. “Project” is a provenance category for this build. It makes no claim of exclusive copyright in generated images.
 
-Approved inventory SHA-256 `97a27100a3b30481e2572d4a4609435061a9a67077d7a2f00c9c3a91cc88df82`
+Approved inventory SHA-256 `9cca04125896fe3d7816e29671e16daf68be27a27a1ccd35e64c4587fc24c58d`
+
+## Stadium realism and recorded match audio (2026-12-24)
+
+Reviewed [Actions run 51724093876](https://github.com/26emv/sa/actions/runs/51724093876): Blender rendered original periodic grass blades with uniform sky illumination and the actual tile and oblique render were inspected. Runtime grass blends rotated samples and large-scale natural variation; only the original pitch lines are used. Stadium rows, seats and aisles are independently modeled with animated Blender-derived supporters and procedural distance silhouettes. Player skin, fabric and boot response, facial variation and jersey movement are independent refinements of the previously reviewed assets.
+
+The four effects are locally served, re-encoded public previews of documented CC0 recordings from their authors: Bansemer (music-free crowd applause), musita182 (soccer ball kick), saangosu (running on wet grass), Chaos-Kid (coach whistle). Source links, original and shipped digests and edit details are in [recordings-notice.txt](dist/assets/recordings-notice.txt). The source descriptions, public preview URLs, durations, decoded format, levels and hashes were reviewed; no claim is made that a dedicated sound engineer auditioned the mix. A missing clip is omitted rather than replaced by synthetic crowd noise. Soccer commentary is still device speech synthesis, and basketball and gridiron do not yet have sport-specific recorded hits. The regular game-file budget is 7 MiB; audio is loaded only when a sound-enabled match starts.
 
 ## Full-size soccer and distance mesh update (2026-12-24)
 

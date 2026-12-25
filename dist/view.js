@@ -97,10 +97,10 @@ export function createView(el,g,side=0,local=false){
  let weave=null, turf=null
  let surface=new T.MeshBasicMaterial({map:tex(c)})
  if(s===0){
-  r.toneMapping=T.ACESFilmicToneMapping;r.toneMappingExposure=1.17
+  r.toneMapping=T.ACESFilmicToneMapping;r.toneMappingExposure=1.13
   turf=bakedMaterial('turf',2*mw,2*mh,true)
   weave=bakedMaterial('weave',5,4)
-  surface=new T.MeshStandardMaterial({map:surface.map,roughness:.95,bumpMap:turf,bumpScale:.013})
+  surface=new T.MeshStandardMaterial({map:surface.map,roughness:.95,bumpMap:turf,bumpScale:.008})
   // The painted markings stay in the original pitch texture. Blend in the Blender turf
   // with continuous metre-scale UVs and hardware mip filtering.
   surface.onBeforeCompile=shader=>{
@@ -108,11 +108,21 @@ export function createView(el,g,side=0,local=false){
    shader.uniforms.turfSpan={value:new T.Vector2(2*mw,2*mh)}
    shader.fragmentShader='uniform sampler2D turfTexture; uniform vec2 turfSpan;\n'+shader.fragmentShader.replace('#include <map_fragment>',`
     #include <map_fragment>
-    vec3 grass=texture2D(turfTexture, vMapUv*turfSpan).rgb;
+    vec2 metres=vMapUv*turfSpan;
+    // Rotate and offset a second sample. Continuous derivatives retain mip filtering
+    // and eliminate the checkerboard that was visible at broadcast distance.
+    vec2 rotated=mat2(.824,.566,-.566,.824)*metres;
+    vec3 grassA=texture2D(turfTexture,metres).rgb;
+    vec3 grassB=texture2D(turfTexture,rotated*.71+vec2(.31,.72)).rgb;
+    float fieldVariation=sin(metres.x*.73+sin(metres.y*.39))*sin(metres.y*.47+metres.x*.14);
+    float fineVariation=sin(metres.x*2.21+metres.y*.73)*sin(metres.y*1.73-metres.x*.41);
+    vec3 grass=mix(grassA,grassB,.46+.22*fieldVariation);
     float mask=smoothstep(.015,.078,diffuseColor.g-max(diffuseColor.r,diffuseColor.b));
-    float stripe=.71+1.7*clamp(diffuseColor.g,0.,.23);
-    // Work in linear color. Keep pitch markings sharp at broadcast distance.
-    diffuseColor.rgb=mix(diffuseColor.rgb,grass*stripe,.72*mask);
+    float stripe=.63+2.25*clamp(diffuseColor.g,0.,.23);
+    grass*=3.25*stripe*(.97+.12*fieldVariation+.035*fineVariation);
+    // Mowing bands stay broad and the paint breaks up subtly over blades.
+    diffuseColor.rgb=mix(diffuseColor.rgb,grass,.82*mask);
+    diffuseColor.rgb*=mix(.96+.10*clamp(grass.g*4.,0.,1.),1.,mask);
    `)
   }
  }
@@ -130,13 +140,13 @@ export function createView(el,g,side=0,local=false){
  let shadePlane=add(scene,new T.Mesh(ground.geometry,new T.ShadowMaterial({opacity:.41,color:0x041429,transparent:true,depthWrite:false})),0,.006,0)
  shadePlane.rotation.x=-pi/2;shadePlane.receiveShadow=true;shadePlane.visible=s!==0
  r.shadowMap.enabled=true;r.shadowMap.type=T.PCFSoftShadowMap
- scene.background=new T.Color('#0b1526');scene.fog=new T.FogExp2('#0a1730',.006)
- scene.add(new T.HemisphereLight(0xe6f0ff,0xccbfa9,s===0?1.12:1.38))
- let sun=add(scene,new T.DirectionalLight(0xfff4de,s===0?2.25:2.5),-12,15,8)
+ scene.background=new T.Color('#0b1526');scene.fog=new T.FogExp2(s===0?'#51657b':'#0a1730',s===0?.0038:.006)
+ scene.add(new T.HemisphereLight(0xdcecff,0x9da78a,s===0?1.36:1.38))
+ let sun=add(scene,new T.DirectionalLight(0xfff2d8,s===0?2.40:2.5),-12,15,8)
  sun.castShadow=true;sun.shadow.mapSize.set(2048,2048)
  Object.assign(sun.shadow.camera,{left:full?-34:-24,right:full?34:24,top:full?33:23,bottom:full?-33:-23,near:.1,far:100});sun.shadow.camera.updateProjectionMatrix()
  sun.shadow.bias=-.00028;sun.shadow.normalBias=.022;sun.shadow.radius=2;scene.add(sun.target)
- add(scene,new T.DirectionalLight(0xc5dfff,s===0?.85:1.52),7,8,-12)
+ add(scene,new T.DirectionalLight(0xc5dfff,s===0?.58:1.52),7,8,-12)
  let ad=canvas(1024,64);ad.fillStyle='#0b3286';ad.fillRect(0,0,1024,64);ad.fillStyle='white';ad.font='italic bold 35px Arial';ad.textAlign='center';ad.fillText('PRO ARENA      ///      PRO ARENA      ///      PRO ARENA',512,47)
  let board=new T.MeshBasicMaterial({map:tex(ad.canvas)})
  const standImage=new Image(),stands=new T.Texture(standImage)
@@ -150,17 +160,17 @@ export function createView(el,g,side=0,local=false){
  for(let j=0;j<panels;j++)box(scene,board,(j+.5-panels/2)*2*mw/panels,.48,d*mh,2*mw/panels-.04,.96,.18)
  if(full)for(let j=0;j<6;j++)box(scene,board,d*mw,.48,(j-2.5)*2*mh/6,.18,.96,2*mh/6-.04)
  for(let axis of [0,1]){
-  let width=axis?mh:mw,depth=axis?mw:mh,rise=s===1?12:17,run=rise*.68
+  let width=axis?mh:mw,depth=axis?mw:mh,rise=s===0?13.5:s===1?12:17,run=s===0?20.4:rise*.68
   const tiers=3
   for(let j=0;j<tiers;j++){
-   const drop=rise/tiers,back=run/tiers,at=depth+j*back,slant=back*.78
+   const drop=rise/tiers,back=run/tiers,at=depth+(s===0?1.35:0)+j*back,slant=back*.78
    const strip=new T.PlaneGeometry(width*2+2*(j+1)*back,Math.hypot(drop,slant)+.04,12,1),uv=strip.getAttribute('uv')
    for(let n=0;n<uv.count;n++)uv.setXY(n,uv.getX(n)*(width+back*(j+1))*2/(rise*3.6),(j+uv.getY(n))/tiers)
    let wall=add(scene,new T.Mesh(strip,fanMaterial),axis?d*(at+slant/2):0,drop*(j+.5),axis?0:d*(at+slant/2))
    wall.rotation.order='YXZ';wall.rotation.x=-Math.atan2(slant,drop);wall.rotation.y=axis?-d*pi/2:d>0?pi:0
    const tread=add(scene,new T.Mesh(new T.PlaneGeometry(width*2+2*(j+1)*back,back-slant+.02),new T.MeshBasicMaterial({color:0x132135})),axis?d*(at+(back+slant)/2):0,drop*(j+1),axis?0:d*(at+(back+slant)/2))
    tread.rotation.order='YXZ';tread.rotation.y=wall.rotation.y;tread.rotation.x=-pi/2
-   seating.push({wall,tread,axis,d,tier:j})
+   seating.push({wall,tread,axis,d,tier:j,drop,back,width,depth:at})
   }
  }
  let first=scene.children.length
@@ -231,7 +241,7 @@ export function createView(el,g,side=0,local=false){
  ball.scale.multiplyScalar(s===1?.69:s===2?.68:.52);ball.castShadow=true;shadow.scale.multiplyScalar(s===0?.52:.68)
  let target=s===2?box(scene,'#ffd52a',0,.035,0,.11,.04,W*2):null
  const animateFans=s===0?terraces(scene,seating,add,mw,mh,full):null
- const drive=side?-1:1,labels=s===0?['Broadcast','Pitchside','Wide','End line','Tactical']:['Broadcast','Close','Wide',s===1?'Baseline':'Quarterback']
+ const drive=side?-1:1,labels=s===0?['Broadcast','Pitchside','Wide','End line','Tactical','Player close']:['Broadcast','Close','Wide',s===1?'Baseline':'Quarterback']
  let scrimmage=s===2?box(scene,'#1675ff',0,.032,0,.085,.04,W*2):null
  let cx=g.ball.x,cz=g.ball.z,w,h,mode=s&&!local?3:0,zoom=full?1.28:s===0?1.26:1,previous=performance.now(),bx=cx,bz=cz,by=.16,quality=Math.min(devicePixelRatio,1.6),slow=0
  return {label:labels[mode],orient(input){
@@ -247,11 +257,11 @@ export function createView(el,g,side=0,local=false){
  let owner=g.p[g.o],tx=b.x,tz=b.z,ty=b.y
  if(owner){
   const {root}=models[g.o],yaw=root.rotation.y,sc=Math.sin(yaw),cc=Math.cos(yaw)
-  let forward=s===0?.37+.15*Math.abs(Math.sin(owner.stride)):s===1?.33:.185,lateral=s===0?.115:s===1?.36:.22
+  let forward=s===0?.30+Math.min(.34,Math.hypot(owner.vx,owner.vz)*.049)*(.5+.5*Math.sin(owner.stride*1.3)):s===1?.33:.185,lateral=s===0?.115:s===1?.36:.22
   if(s===1&&owner.charge){forward=.32;lateral=.04}
   if(s===2&&g.ready>0){forward=.26;lateral=.09}
   tx=root.position.x+sc*forward+cc*lateral;tz=root.position.z+cc*forward-sc*lateral
-  ty=s===0?.112:s===2?1.23:owner.charge>0?1.6+.4*Math.min(owner.charge*3,1):.15+Math.abs(Math.sin(g.tick*8))*1.02
+  ty=s===0?.112+Math.min(.035,Math.hypot(owner.vx,owner.vz)*.004)*Math.max(0,Math.sin(owner.stride*2.6)):s===2?1.23:owner.charge>0?1.6+.4*Math.min(owner.charge*3,1):.15+Math.abs(Math.sin(g.tick*8))*1.02
  }
  let ease=Math.hypot(bx-tx,bz-tz)>4||g.wait>0?1:1-Math.exp(-(owner?39:70)*dt)
  const oldX=bx,oldZ=bz
@@ -274,7 +284,7 @@ export function createView(el,g,side=0,local=false){
   }
  }
  let portrait=w/h<1,pan=1-Math.exp(-(g.flight?10:6.8)*dt),wide=mode===2
- zoom+=((full?[1.28,.48,1.88,1.1,2.15]:[s===0?1.26:1,.73,1.64,1,1.72])[mode]-zoom)*(1-Math.exp(-5*dt))
+ zoom+=((full?[1.28,.48,1.88,1.1,2.15,.22]:[s===0?1.26:1,.73,1.64,1,1.72,.36])[mode]-zoom)*(1-Math.exp(-5*dt))
  let dist=(full?34:s===1?14:s===2?21:18)*zoom*(portrait?(s===0&&mode===0?1.46:1.35):1)
  let lookX=bx+(owner?.vx||0)*.15,lookZ=bz+(owner?.vz||0)*.12
  if(mode===3&&s===1&&g.team===side)lookX+=drive*Math.min(1.75,(L-drive*bx)*.11)
@@ -283,6 +293,7 @@ export function createView(el,g,side=0,local=false){
  let tilt=.51+.12*zoom+Math.max(0,zoom-1)*.17
  if(!s&&mode===4)tilt=1.29
  if(!s&&mode===1)tilt=.24
+ if(!s&&mode===5)tilt=.20
  if(mode===3){
   let hoops=s===1,away=g.team!==side,back=(full?20:hoops?10.6:12.7)*(portrait?1.38:1),height=(full?11.5:hoops?7.3:7.7)*(portrait?1.33:1)
   let advance=away?-.8:hoops?Math.min(5.55,(L-drive*cx)*.38):full?6.5:3.7
@@ -293,7 +304,7 @@ export function createView(el,g,side=0,local=false){
  }
  if(full){
   const near=models.map((model,i)=>({i,dist:model.root.position.distanceTo(camera.position)})).sort((a,b)=>a.dist-b.dist)
-  const budget=portrait?4:7,close=new Set(near.filter(a=>a.dist<(mode===1?27:23)).slice(0,budget).map(a=>a.i))
+  const budget=portrait?4:7,close=new Set(near.filter(a=>a.dist<(mode===1||mode===5?27:23)).slice(0,budget).map(a=>a.i))
   for(let i=0;i<models.length;i++){models[i].setDetail(close.has(i));models[i].mesh.castShadow=near.find(a=>a.i===i).dist<73}
  }
  sun.position.set(cx-24,30,cz+16);sun.target.position.set(cx,0,cz)
@@ -302,6 +313,7 @@ export function createView(el,g,side=0,local=false){
   const hide=section.axis?camera.position.x*section.d>mw-1:camera.position.z*section.d>mh-1
   if(section.fans)section.fans.visible=!hide
   if(section.seats)section.seats.visible=!hide
+  if(section.structure)section.structure.visible=!hide
   section.tread.visible=section.wall.visible=!hide
  }
  r.render(scene,camera)
@@ -403,34 +415,63 @@ function terraces(scene,sections,add,L,W,full=false){
    float lower=clamp(position.y/.92,0.,1.);
    transformed.y-=sit*.39*lower;
    transformed.z+=sit*.19*sin(lower*3.14159);
-   transformed.x+=.035*sin(phase)*position.y;
+   transformed.x+=.029*sin(phase)*position.y;
+   float glance=.10*sin(phase*.34+seed*39.);
+   if(position.y>1.38) transformed.x+=glance*(position.y-1.38);
    transformed.y+=.014*sin(phase*2.)+up*.105*abs(sin(phase));
 
-   if(part.x>.5)vColor.xyz=part.x<1.5?mix(vec3(.14,.06,.033),vec3(.83,.47,.29),fract(seed*9.)):part.x<2.5?vec3(.031,.019,.015):vec3(.035,.05,.08);
+   if(part.x>.5)vColor.xyz=part.x<1.5?mix(vec3(.095,.042,.022),vec3(.80,.51,.34),fract(seed*9.)):part.x<2.5?mix(vec3(.023,.016,.012),vec3(.19,.13,.065),fract(seed*7.)):mix(vec3(.025,.034,.055),vec3(.15,.15,.14),fract(seed*17.));
+   else if(fract(seed*23.)>.67&&position.y>1.24&&position.y<1.34)vColor.xyz=mix(vColor.xyz,vec3(.73,.70,.63),.72);
+   
   `)
  }
  const colors=[0x294979,0x8f233b,0xcec8bd,0x293344,0x4d6c82,0x602635,0x947033,0x171c21,0x38453f,0x54535b,0x2b3b50]
- const seatGeometry=new T.BoxGeometry(.51,.42,.09),seatMaterial=new T.MeshLambertMaterial({color:0x273c56})
+ const seatGeometry=new T.BoxGeometry(.49,.41,.095),seatMaterial=new T.MeshStandardMaterial({color:0x273e59,roughness:.77})
+ const seatBaseGeo=new T.BoxGeometry(.49,.10,.45),concreteGeo=new T.BoxGeometry(1,1,1)
+ const concreteMat=new T.MeshStandardMaterial({color:0x475568,roughness:.95})
+ const nosingMat=new T.MeshStandardMaterial({color:0xb7b3a5,roughness:.83})
+ const railMat=new T.MeshStandardMaterial({color:0xadb5b9,metalness:.67,roughness:.43})
  let seed=296781;const rand=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296)
-
  for(const section of sections){
-  const {axis,d,tier}=section,rows=5,span=(axis?W:L)+(tier+.4)*3.85,n=Math.floor(span*2/(.65+tier*.07))
-  const fans=new T.InstancedMesh(full&&tier===0?fanGeo:geo,mat,n*rows),seats=new T.InstancedMesh(seatGeometry,seatMaterial,n*rows),pose=new T.Object3D()
+  const {axis,d,tier,drop,back,width,depth}=section,rows=6,spacing=.72+tier*.06,span=width+(tier+.4)*back,n=Math.floor(span*2/spacing)
+  const fans=new T.InstancedMesh(full&&tier===0?fanGeo:geo,mat,n*rows),seats=new T.InstancedMesh(seatGeometry,seatMaterial,n*rows),bases=new T.InstancedMesh(seatBaseGeo,seatMaterial,n*rows),pose=new T.Object3D()
+  const structure=new T.Group();scene.add(structure);structure.add(seats,bases)
+  const steps=new T.InstancedMesh(concreteGeo,concreteMat,rows),nosing=new T.InstancedMesh(concreteGeo,nosingMat,rows)
+  const aisleCount=Math.ceil(n/22)+1,rails=new T.InstancedMesh(concreteGeo,railMat,aisleCount*(rows+1))
+  const rowDepth=back/rows,rowRise=drop/rows
+  function place(mesh,i,x,y,z,sx,sy,sz,rotation=0){
+   pose.position.set(axis?d*z:x,y,axis?x:d*z);pose.rotation.set(0,rotation,0);pose.scale.set(sx,sy,sz);pose.updateMatrix();mesh.setMatrixAt(i,pose.matrix)
+  }
+  for(let row=0;row<rows;row++){
+   const platform=depth+row*rowDepth
+   const floor=tier*drop+row*rowRise+.14
+   place(steps,row,0,floor-.20,platform+rowDepth*.5,axis?rowDepth:span*2,.40,axis?span*2:rowDepth)
+   place(nosing,row,0,floor+.01,platform+.035,axis?.065:span*2,.035,axis?span*2:.065)
+  }
+  let k=0
+  for(let a=0;a<aisleCount;a++){
+   const col=Math.min(n-1,a*22),x=(col-(n-1)/2)*spacing
+   for(let row=0;row<=rows;row++){
+    const floor=tier*drop+Math.min(row,rows-1)*rowRise+.14,platform=depth+Math.min(row,rows-1)*rowDepth
+    place(rails,k++,x,floor+.40,platform+.22,.035,.80,.035)
+   }
+  }
+  structure.add(steps,nosing,rails)
   for(let i=0;i<n*rows;i++){
-   const row=Math.floor(i/n),x=(i%n-(n-1)/2)*(.65+tier*.07),depth=(axis?L:W)+tier*3.85+row*.60
-   pose.position.set(axis?d*depth:x,tier*5.66+row*1.12+.85,axis?x:d*depth)
-   const empty=i%n%25===0||rand()<.045
-   const ax=pose.position.x,ay=pose.position.y,az=pose.position.z
-   pose.rotation.y=section.wall.rotation.y;pose.position.set(ax+(axis?d*.23:0),ay+.55,az+(axis?0:d*.23));pose.scale.setScalar(i%n%25===0?.001:1)
-   pose.updateMatrix();seats.setMatrixAt(i,pose.matrix)
-   pose.position.set(ax,ay,az);pose.rotation.y=section.wall.rotation.y+(rand()-.5)*.46
-   pose.scale.set(.86+rand()*.16,.84+rand()*.21,.90+rand()*.10)
+   const row=Math.floor(i/n),col=i%n,x=(col-(n-1)/2)*spacing,platform=depth+row*rowDepth
+   const floor=tier*drop+row*rowRise+.14,at=platform+rowDepth*.57,aisle=col%22===0||col%22===1
+   const empty=aisle||rand()<.075,rot=section.wall.rotation.y
+   // Model actual chair backs, chair bases and concrete treads; leave stair aisles.
+   place(seats,i,x,floor+.61,at+.24,aisle?.001:.99,aisle?.001:1,aisle?.001:1,rot)
+   place(bases,i,x,floor+.41,at+.03,aisle?.001:1,aisle?.001:1,aisle?.001:1,rot)
+   pose.position.set(axis?d*(at-.08):x,floor,axis?x:d*(at-.08))
+   pose.rotation.set(0,rot+(rand()-.5)*.52,0)
+   pose.scale.set(.87+rand()*.18,.83+rand()*.23,.87+rand()*.15)
    if(empty)pose.scale.setScalar(.001)
    pose.updateMatrix();fans.setMatrixAt(i,pose.matrix)
-   fans.setColorAt(i,new T.Color(colors[Math.floor(rand()*colors.length)]).multiplyScalar(.54+rand()*.46))
-
+   fans.setColorAt(i,new T.Color(colors[Math.floor(rand()*colors.length)]).multiplyScalar(.73+rand()*.27))
   }
-  section.fans=fans;section.seats=seats;scene.add(seats,fans)
+  section.fans=fans;section.seats=seats;section.structure=structure;scene.add(fans)
  }
  let goals=0
  return (g,dt)=>{

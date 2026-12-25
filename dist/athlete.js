@@ -80,6 +80,8 @@ export function athlete(scene,p,i,s,weave=null,distanceLOD=false){
    const x=data.p[k*3]*scale,y=data.p[k*3+1]*scale,z=data.p[k*3+2]*scale,tone=data.tone[k]
    // Small proportion differences preserve distinct fictional players.
    const sx=[1.04,.94,1.025,.97,1.02][i%5],sz=[1.0,1.03,.96,1.04,.98][i%5]
+   const face=clamp((z+.01)/.11),jaw=clamp(1-Math.abs(y-1.648)/.044),cheek=clamp(1-Math.abs(y-1.701)/.035)*face
+   const jawWidth=1+[.045,-.045,.02,-.018,.035][i%5]*jaw,cheekDepth=[.002,-.0025,.001,.003,-.001][i%5]*cheek
    // Close-fitting hair follows the actual anatomical scalp, not a spherical cap.
    // The taper varies across the temples, forehead, nape and each fictional haircut.
    const front=clamp((z+.015)/.10),side=clamp(abs(x)/.075),style=i%5
@@ -87,13 +89,19 @@ export function athlete(scene,p,i,s,weave=null,distanceLOD=false){
    const hairMask=tone===0&&!(y<1.738&&abs(x)>.073&&z>-.044)?clamp((y-line+.004*sin(x*180+style))/.018):0
    const grain=.9+.10*sin(x*1293+y*2047+z*736)
    const fullness=[.002,.004,.0025,.003,.001][style]*hairMask
-   positions.push(x*sx+x*fullness*8,y+fullness*clamp((y-1.72)/.11),z*sz+z*fullness*6)
+   positions.push(x*sx*jawWidth+x*fullness*8,y+fullness*clamp((y-1.72)/.11),z*sz+z*fullness*6+cheekDepth)
    const c=baseSkin.clone()
    if(tone===1)c.lerp(new T.Color('#80443b'),.38)
    if(tone===2)c.set('#30251e')
    if(tone===3)c.set('#e1ded1')
    if(tone===4)c.set(['#55412b','#46311d','#53604b','#392b1e','#685037'][i%5])
    if(tone===5)c.set('#181714')
+   if(tone===0){
+    // Independently varied cheek warmth, beard shadow and subtle skin pigmentation.
+    const beard=i%4===1||i%4===3?face*clamp((1.680-y)*45)*clamp((y-1.615)*45):0
+    c.lerp(new T.Color('#a55e45'),cheek*.06);c.multiplyScalar(1-.14*beard)
+    c.multiplyScalar(.98+.026*sin(x*137+y*89+z*193))
+   }
    if(hairMask>0)c.lerp(new T.Color(hair).multiplyScalar(grain),hairMask)
    color.push(c.r,c.g,c.b)
    joints.push(head,0,0,0);weights.push(1,0,0,0);uv.push(.01,.01)
@@ -197,12 +205,19 @@ export function athlete(scene,p,i,s,weave=null,distanceLOD=false){
  let lowGeometry=distanceLOD?geometry:null,highGeometry=distanceLOD?null:geometry
  const shirtNumber=s===0?[9,11,7,10,8,6,3,4,5,2,1][p.j]||1:[10,7,12,4,1][p.j]||1
  let atlas=uniform(i,keeper?1:shirtNumber,s)
- const material=new T.MeshStandardMaterial({vertexColors:true,roughness:s===0?.81:.76,map:atlas,bumpMap:weave,bumpScale:weave?.007:0})
- material.customProgramCacheKey=()=>s===0?'arena-soccer-tailored-v1':'arena-legacy-kit'
+ const material=new T.MeshStandardMaterial({vertexColors:true,roughness:s===0?.79:.76,map:atlas,bumpMap:weave,bumpScale:weave?.0035:0})
+ const clothClock={value:0},clothSpeed={value:0}
+ material.customProgramCacheKey=()=>s===0?'arena-soccer-tailored-v2':'arena-legacy-kit'
  material.onBeforeCompile=shader=>{
   if(s!==0){shader.fragmentShader=shader.fragmentShader.replace('#include <color_fragment>','diffuseColor.rgb = mix(vColor.rgb, vec3(0.96), 1.0-diffuseColor.r);');return}
-  Object.assign(shader.uniforms,{kitColor:{value:new T.Color(kit)},trimColor:{value:new T.Color(trim)},shortsColor:{value:new T.Color(pants)},skinColor:{value:new T.Color(skin)},bootColor:{value:new T.Color(boot)},keeperKit:{value:keeper?1:0},redKit:{value:p.team?1:0}})
-  shader.vertexShader='attribute float bodyPart; varying float vBody; varying vec3 vBind;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvBody=bodyPart; vBind=position;')
+  Object.assign(shader.uniforms,{clothClock,clothSpeed,kitColor:{value:new T.Color(kit)},trimColor:{value:new T.Color(trim)},shortsColor:{value:new T.Color(pants)},skinColor:{value:new T.Color(skin)},bootColor:{value:new T.Color(boot)},keeperKit:{value:keeper?1:0},redKit:{value:p.team?1:0}})
+  shader.vertexShader='attribute float bodyPart; varying float vBody; varying vec3 vBind; uniform float clothClock, clothSpeed;\n'+shader.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
+   vBody=bodyPart; vBind=position;
+   // Restrained fabric motion: sleeve and jersey edges move with exertion.
+   float jersey=step(.5,bodyPart)*(1.-step(1.5,bodyPart))*smoothstep(.985,1.06,position.y)*(1.-smoothstep(1.42,1.53,position.y));
+   float folds=sin(position.y*52.+position.x*41.+clothClock*8.)+sin(position.z*73.-clothClock*6.);
+   transformed+=normal*folds*jersey*(.0012+.0019*clothSpeed);
+   `)
   shader.fragmentShader='varying float vBody; varying vec3 vBind; uniform vec3 kitColor, trimColor, shortsColor, skinColor, bootColor; uniform float keeperKit, redKit;\n'+shader.fragmentShader.replace('#include <color_fragment>',`
    vec3 pigment=vColor.rgb;
    if(vBody>.5){
@@ -225,9 +240,22 @@ export function athlete(scene,p,i,s,weave=null,distanceLOD=false){
     else if(y>.029){pigment=bootColor;
      if(y<.048)pigment=mix(pigment,vec3(.025,.028,.038),.35);}
     else pigment=vec3(.017,.019,.024);
-    if(cloth)pigment*=.95+.035*sin(vBind.x*81.+y*56.)+.021*sin(vBind.z*113.+y*31.);
+    if(cloth)pigment*=.96+.035*sin(vBind.x*81.+y*56.)+.019*sin(vBind.z*113.+y*31.);
+    else if(y>.50)pigment*=.982+.019*sin(vBind.x*235.+y*113.+vBind.z*214.);
+   
    }
    diffuseColor.rgb=mix(pigment,vec3(.96),1.-diffuseColor.r);
+  `).replace('#include <roughnessmap_fragment>',`
+   #include <roughnessmap_fragment>
+   // Skin, performance textile and boots have different surface response.
+   float skinRegion=1.-step(.5,vBody);
+   if(vBody>.5){
+    float y=vBind.y;
+    if(vBody>1.5)skinRegion=1.-step(1.255,y);
+    else skinRegion=step(.515,y)*(1.-step(.686,y))+step(1.555,y);
+   }
+   roughnessFactor=mix(.84,.55,clamp(skinRegion,0.,1.));
+   if(vBody>.5&&vBind.y<.132)roughnessFactor=.58;
   `);
  }
 
@@ -278,7 +306,7 @@ export function athlete(scene,p,i,s,weave=null,distanceLOD=false){
   const damp=h=>1-Math.exp(-h*dt),strideRate=damp(12),follow=reset?1:damp(39)
   root.position.x+=dx*follow;root.position.z+=dz*follow
   let v=Math.hypot(q.vx,q.vz),attack=g.team===q.team
-  speed=mix(speed,v,strideRate);clock+=dt
+  speed=mix(speed,v,strideRate);clock+=dt;clothClock.value=clock;clothSpeed.value=clamp(speed/7)
   const pace=clamp(speed/3.6),run=clamp((speed-2)/6),windup=hoops&&has?clamp(q.charge*3.8):0
   let heading=q.dir
   if(hoops&&!attack&&speed<4.8)heading=Math.atan2(g.ball.x-q.x,g.ball.z-q.z)
@@ -340,7 +368,9 @@ export function athlete(scene,p,i,s,weave=null,distanceLOD=false){
   bones[hip].position.set(.026*stride*pace,hipY+jump,0)
   bones[hip].rotation.set(0,-stride*.14*pace,-lean*.21)
   bones[spine].rotation.set(.055+.42*set+.25*run+.1*pace+crouch*1.6+.005*sin(clock*3.8),stride*.35*pace+(football?.32*swing:0),-lean*.12+(q.bump||0))
-  bones[head].rotation.set(-.05-.21*run-.38*set-.07*pace,-stride*.17*pace+clamp(turn,-.5,.5),lean*.16)
+  const lookBall=angle(Math.atan2(g.ball.x-q.x,g.ball.z-q.z)-yaw)
+  const scan=s===0&&!has?clamp(lookBall,-.62,.62)*(.65-.32*run):0
+  bones[head].rotation.set(-.05-.21*run-.38*set-.07*pace,-stride*.12*pace+clamp(turn,-.5,.5)+scan,lean*.16)
   inverseHip.copy(bones[hip].quaternion).invert()
   for(let limb of sides){
    const {side,upper,elbow,hand,thigh,knee,ankle}=limb
@@ -366,6 +396,7 @@ export function athlete(scene,p,i,s,weave=null,distanceLOD=false){
    if(football&&side===-1){arm=mix(arm,-1.93,swing);fore=mix(fore,-.48,swing)}
    if(hoops&&side===1){arm=mix(arm,-.31,carry);fore=mix(fore,-.37-.88*abs(sin(g.tick*8)),carry)}
    if(hoops){arm=mix(arm,-1.65-.94*swing,raise);fore=mix(fore,-1.27+.94*swing,raise);spread=mix(spread,.13,raise)}
+   if(s===0){spread+=.22*Math.abs(lean)+.32*kick;fore-=.12*run;arm+=.16*lean*side}
    if(keeper&&def)spread+=.28
    if(football&&set){arm=-.81;fore=-.16;spread=.21}
    if(hoops){arm=mix(arm,-2.65,blocking);fore=mix(fore,-.28,blocking);spread=mix(spread,.31,blocking)}

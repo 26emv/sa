@@ -13,6 +13,12 @@ const required={
   'earcut-3.0.1.tgz':'ISC','webrtc-adapter-9.0.1.tgz':'BSD-3-Clause',
   'peerjs-js-binarypack-2.1.0.tgz':'MIT','sdp-3.2.0.tgz':'MIT','eventemitter3-4.0.7.tgz':'MIT'
 }
+const recordings={
+ 'crowd.mp3':'https://freesound.org/people/Bansemer/sounds/160493/',
+ 'kick.mp3':'https://freesound.org/people/musita182/sounds/261267/',
+ 'steps.mp3':'https://freesound.org/people/saangosu/sounds/781080/',
+ 'whistle.mp3':'https://freesound.org/people/Chaos-Kid/sounds/817398/'
+}
 const code=['index.html',...['index.html','style.css','app.js','athlete.js','engine.js','view.js','icons.js','rooms.js'].map(x=>'dist/'+x)]
 const root=['.git','.github','.nojekyll','README.md','AGENTS.md','PLAN.md','RIGHTS.md','dist','index.html','assets.json','rights.mjs','test.mjs','scene-test.mjs','package.json']
 const policy=/\b(?:fifa|madden|nfl|nba|uefa|adidas|nike|ea\s*sports|2k2\d|ea\s*fc)\b|(?:https?|wss?):\/\/|data:[\w+-]+\/|["'(]\/\/|[A-Za-z0-9+/]{900}/i
@@ -21,7 +27,19 @@ const csp="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inlin
 function verifyFile(name,bytes,entry=files[name]){
   assert(entry?.source?.trim() && entry.license,'Missing origin or license for '+name)
   assert.equal(digest(bytes),entry.sha256,'Unreviewed bytes in '+name)
-  if(entry.license==='CC0-1.0'){
+  if(entry.license==='CC0-1.0' && (name in recordings || name==='recordings-notice.txt')){
+    if(name==='recordings-notice.txt'){
+      assert.equal(entry.source,'Recorded effects license and preparation notice')
+      for(const origin of Object.values(recordings))assert(bytes.toString().includes(origin))
+      assert(bytes.toString().includes('CC0 1.0'))
+    }else{
+      assert.equal(entry.source,recordings[name],'Unreviewed recording source')
+      assert(/^[a-f0-9]{64}$/.test(entry.input_sha256))
+      assert(files['recordings-notice.txt']?.license==='CC0-1.0')
+      assert(bytes.length>1000&&bytes.length<320000,'Recording exceeds size budget or is invalid')
+      assert(bytes.subarray(0,3).toString()==='ID3'||(bytes[0]===255&&(bytes[1]&224)===224),'Expected MP3')
+    }
+  }else if(entry.license==='CC0-1.0'){
     assert(['player-head.js','player-body.js','player-lod.js','head-notice.txt'].includes(name),'Unreviewed CC0 source '+name)
     assert.equal(entry.source,'MakeHuman base mesh a8bc2d54ff0ac92e78ff71431b1023eda42bf482')
     assert(files['head-notice.txt']?.license==='CC0-1.0')
@@ -98,7 +116,7 @@ const pkg=JSON.parse(read('package.json'))
 for(const key of ['dependencies','devDependencies','optionalDependencies','peerDependencies'])
   assert(!Object.keys(pkg[key]||{}).length,'Review package changes')
 assert(read('RIGHTS.md','utf8').includes('Approved inventory SHA-256 `'+digest(manifest)+'`'),'Review and document the exact asset inventory in RIGHTS.md')
-assert(size<=6*1024*1024,'Game exceeds 6 MiB')
+assert(size<=7*1024*1024,'Game exceeds 7 MiB')
 
 // Exercise the rejection paths as well as the current release.
 assert.throws(()=>verifyFile('extra.mp3',Buffer.alloc(0)))
