@@ -1,0 +1,57 @@
+name: Human motion and sports audio review
+on:
+  push:
+    branches: [human-motion]
+    paths: ['.github/blender/capture-inspect.py', '.github/blender/capture-retarget.py', '.github/media/sport-recordings.py', '.github/workflows/human-motion.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: capture-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  capture:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - name: Install Blender
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install --no-install-recommends -y blender webp
+      - name: Confirm ACCAD license and retrieve original archive
+        run: |
+          mkdir -p "$RUNNER_TEMP/capture"
+          curl -fsSL --max-time 40 'https://accad.osu.edu/research/motion-lab/mocap-system-and-data' -o "$RUNNER_TEMP/accad.html"
+          grep -Eqi 'creativecommons.org/licenses/by/3.0|Creative Commons Attribution 3.0' "$RUNNER_TEMP/accad.html"
+          curl -fsSL --max-time 60 --max-filesize 50000000 'https://accad.osu.edu/sites/accad.osu.edu/files/Male1_bvh.zip' -o "$RUNNER_TEMP/capture.zip"
+          sha256sum "$RUNNER_TEMP/capture.zip"
+      - name: Evaluate captured actions in Blender
+        run: |
+          blender -b -t 4 --python-exit-code 1 --python .github/blender/capture-inspect.py -- "$RUNNER_TEMP/capture.zip" "$RUNNER_TEMP/capture"
+          if test -f .github/blender/capture-retarget.py; then
+            blender -b -t 4 --python-exit-code 1 --python .github/blender/capture-retarget.py -- "$RUNNER_TEMP/capture"
+          fi
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: motion-review
+          path: ${{ runner.temp }}/capture/
+          retention-days: 7
+  sports-audio:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - name: Install FFmpeg
+        run: sudo apt-get update -qq && sudo apt-get install --no-install-recommends -y ffmpeg
+      - name: Prepare reviewed licensed sports recordings
+        run: python3 .github/media/sport-recordings.py "$RUNNER_TEMP/sports-audio"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: sports-recordings-review
+          path: ${{ runner.temp }}/sports-audio/
+          retention-days: 7
