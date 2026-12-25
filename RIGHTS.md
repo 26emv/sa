@@ -4,6 +4,10 @@ The release target is original game content and permitted redistribution of the 
 
 Approved inventory SHA-256 `b4726d0c0c37cb1a743443ec14af98e2568f380ffdcb3b55581066c06e8b1e67`
 
+## Floodlit 3D match presentation (2026-12-25)
+
+The new game presentation uses the existing reviewed Blender-derived CC0 anatomical body and head topology across all sports, with independently modeled protective equipment, shader-tailored fictional jerseys, original stadium floodlight architecture, and instanced animated spectators. No additional external assets, copied kits, commercial logos or commercial-game footage are included. Previously reviewed grass/fabric textures are reused, and close-range grass geometry is original. The fixed inventory is unchanged. Review actual browser screenshots rather than equating a Blender preview with runtime graphics.
+
 ## Captured motion and additional recorded sports audio (2026-12-24)
 
 [Actions run 51726149432](https://github.com/26emv/sa/actions/runs/51726149432) imported the Open Motion Project walk and run trials into Blender. The Ohio State University ACCAD Motion Lab publishes the data under CC BY 3.0. The exact archive and trial hashes, source, attribution, and modifications are documented in [motion-notice.txt](dist/assets/motion-notice.txt). The derived asset contains two 48-frame normalized gait cycles with foot, pelvis, torso and arm parameters. The ranges, cycle duration, repeat and rig contact tests were reviewed. No commercial motion clips or player likenesses are included. Soccer gait only; sport-specific actions remain original procedural animation.

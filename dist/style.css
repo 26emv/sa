@@ -51,3 +51,15 @@ dialog{background:#101622;color:white;padding:0;border:1px solid #334058;border-
  #game[data-sport="0"] #state{left:3%;top:calc(5% + 39px);transform:none;font-size:10px}
  #game[data-sport="0"] #camera{left:auto;right:116px}
 }
+
+/* Original restrained arena broadcast graphics. Keep the playing surface clear. */
+#game #board{background:#0d1725e8;border:1px solid #a3c8d02b;border-radius:4px;box-shadow:0 3px 15px #0006}
+#game #board>*{padding:8px 13px;font-size:14px;letter-spacing:.025em}
+#game #homeScore{background:#143b59;border-bottom:3px solid #5bd7f2}
+#game #awayScore{background:#4a2030;border-bottom:3px solid #ef7e76}
+#game #time{background:#dfe7e9;color:#132133;border-bottom:3px solid #a7c5c8}
+#game #state{font-size:10px;letter-spacing:.075em;text-transform:uppercase;background:#101b25db;border:1px solid #c1d9dd18;border-radius:3px}
+#game #tips{background:#0d1724b8;box-shadow:0 2px 12px #0004;font-size:12px;padding:8px 10px;border-radius:4px}
+#game:not([hidden]) #tips{animation:hintExit 4.5s forwards}
+#game #camera{background:#0a1724d9;border:1px solid #b3d3e23b;border-radius:4px}
+@media(min-width:800px){#game[data-sport="0"] #board{top:4%;left:2.4%}#game[data-sport="0"] #state{top:calc(4% + 37px);left:2.4%}#game[data-sport="0"] #tips{bottom:90px}}
