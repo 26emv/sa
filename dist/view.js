@@ -225,7 +225,7 @@ export function createView(el,g,side=0,local=false){
    const strip=new T.PlaneGeometry(width*2+2*(j+1)*back,Math.hypot(drop,slant)+.04,12,1),uv=strip.getAttribute('uv')
    for(let n=0;n<uv.count;n++)uv.setXY(n,uv.getX(n)*(width+back*(j+1))*2/(rise*3.6),(j+uv.getY(n))/tiers)
    let wall=add(scene,new T.Mesh(strip,fanMaterial),axis?d*(at+slant/2):0,drop*(j+.5),axis?0:d*(at+slant/2))
-   wall.rotation.order='YXZ';wall.rotation.x=-Math.atan2(slant,drop);wall.rotation.y=axis?-d*pi/2:d>0?pi:0
+   wall.name='Occluding stand backing';wall.visible=false;wall.rotation.order='YXZ';wall.rotation.x=-Math.atan2(slant,drop);wall.rotation.y=axis?-d*pi/2:d>0?pi:0
    const tread=add(scene,new T.Mesh(new T.PlaneGeometry(width*2+2*(j+1)*back,back-slant+.02),new T.MeshBasicMaterial({color:0x132135})),axis?d*(at+(back+slant)/2):0,drop*(j+1),axis?0:d*(at+(back+slant)/2))
    tread.rotation.order='YXZ';tread.rotation.y=wall.rotation.y;tread.rotation.x=-pi/2
    seating.push({wall,tread,axis,d,tier:j,drop,back,width,depth:at})
@@ -468,7 +468,7 @@ export function createView(el,g,side=0,local=false){
   if(section.fans)section.fans.visible=!hide
   if(section.seats)section.seats.visible=!hide
   if(section.structure)section.structure.visible=!hide
-  section.tread.visible=section.wall.visible=!hide
+  section.tread.visible=!hide;section.wall.visible=false
  }
  for(let {axis,d,group} of canopies)group.visible=!(axis?camera.position.x*d>mw-1:camera.position.z*d>mh-1)
  r.render(scene,camera)
@@ -610,7 +610,9 @@ function terraces(scene,sections,add,L,W,full=false,sport=0){
   for(let row=0;row<rows;row++){
    const platform=depth+row*rowDepth
    const floor=tier*drop+row*rowRise+.14
-   place(steps,row,0,floor-.20,platform+rowDepth*.5,axis?rowDepth:span*2,.40,axis?span*2:rowDepth)
+   // Solid risers fill the space below each tread; the former sloped backing
+   // must remain hidden because it intersects the bent seated geometry.
+   place(steps,row,0,floor-(rowRise+.14)/2,platform+rowDepth*.5,axis?rowDepth:span*2,rowRise+.14,axis?span*2:rowDepth)
    place(nosing,row,0,floor+.01,platform+.035,axis?.065:span*2,.035,axis?span*2:.065)
   }
   let k=0
@@ -621,7 +623,7 @@ function terraces(scene,sections,add,L,W,full=false,sport=0){
     place(rails,k++,x,floor+.40,platform+.22,.035,.80,.035)
    }
   }
-  structure.add(steps,nosing,rails)
+  steps.name='Solid seating risers';structure.add(steps,nosing,rails)
   for(let i=0;i<n*rows;i++){
    const row=Math.floor(i/n),col=i%n,x=(col-(n-1)/2)*spacing,platform=depth+row*rowDepth
    const floor=tier*drop+row*rowRise+.14,at=platform+rowDepth*.57,aisle=col%22===0||col%22===1
