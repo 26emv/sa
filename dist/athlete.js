@@ -15,17 +15,18 @@ function uniform(i,n,s){
  const ctx=c.getContext('2d')
  ctx.fillStyle='white';ctx.fillRect(0,0,512,256)
  ctx.fillStyle='#000';ctx.textAlign='center';ctx.textBaseline='middle'
- ctx.font='900 86px Arial';ctx.fillText(n,384,122)
+ ctx.font='700 82px Arial';ctx.fillText(n,384,122)
  ctx.font='bold 18px Arial';ctx.fillText(names[i%names.length],384,65)
- ctx.font='900 '+(s===0?32:62)+'px Arial';ctx.fillText(n,128,121)
- ctx.font='900 15px Arial';ctx.fillText('ARENA',128,78)
+ ctx.font='700 '+(s===0?28:59)+'px Arial';ctx.fillText(n,128,119)
+ ctx.font='700 14px Arial';ctx.fillText('PRO ARENA',128,80)
+ ctx.fillRect(153,58,11,3);ctx.fillRect(153,63,8,3);ctx.fillRect(153,68,5,3)
  const t=new T.CanvasTexture(c);t.anisotropy=4;t.colorSpace=T.SRGBColorSpace;return t
 }
 // Cross-sections are specified in metres in the bind pose. Skin weights blend across joints.
 export function athlete(scene,p,i,s,weave=null,distanceLOD=false){
  const keeper=s===0&&p.keeper,football=s===2,hoops=s===1
- const kit=keeper?(p.team?'#ff9c19':'#00a88e'):!s?(p.team?'#c51931':'#53aeec'):p.team?'#de183d':'#125bdf',trim=p.team?'#ffe7bc':'#eefaff'
- const pants=!s&&!keeper?(p.team?'#ac142c':'#f5f7fb'):hoops?kit:p.team?'#172442':'#f3f6ff',skin=['#ab6540','#80462b','#d19468','#603421','#cd8860','#82462f','#bf734e','#d69b76','#693621','#a05b38'][i%10]
+ const kit=keeper?(p.team?'#ff9c19':'#00a88e'):!s?(p.team?'#b62739':'#2875ab'):p.team?'#be3043':'#2465a6',trim=p.team?'#f0e5d1':'#d9f3ee'
+ const pants=!s&&!keeper?(p.team?'#762033':'#eff3ef'):hoops?kit:p.team?'#172442':'#f3f6ff',skin=['#ab6540','#80462b','#d19468','#603421','#cd8860','#82462f','#bf734e','#d69b76','#693621','#a05b38'][i%10]
  const hair=i%4===2?'#492d1d':'#201817',boot=['#f0f3f2','#ee5d16','#e2ff40','#151a27','#56e5f7'][i%5]
  const root=new T.Group();scene.add(root)
  const bones=[],rest=[]
@@ -36,7 +37,7 @@ export function athlete(scene,p,i,s,weave=null,distanceLOD=false){
   rest.push(v);return bones.push(b)-1
  }
  const hip=bone(null,0,.96),spine=bone(hip,0,1.07),head=bone(spine,0,1.57),sides=[]
- const width=football?1.12:1,shoulder=.198*width
+ const width=1,shoulder=.198
  function blend(a,b,t){return [a,b,clamp(t)]}
  function loft(rows,col,bind,segments=16,style=''){
   const offset=positions.length/3,base=new T.Color()
@@ -65,7 +66,7 @@ export function athlete(scene,p,i,s,weave=null,distanceLOD=false){
     if(typeof b==='number')b=[b,0,0]
     joints.push(b[0],b[1],0,0);weights.push(1-b[2],b[2],0,0)
     if(style==='kit')uv.push(u,clamp((y-.97)/.6));else uv.push(.01,.01)
-    if(j&&k){let q=offset+j*(segments+1)+k,h=q-segments-1;indices.push(h-1,h,q-1,h,q,q-1)}
+    if(j&&k&&!(style==='helmet'&&y<1.79&&dz>.43)){let q=offset+j*(segments+1)+k,h=q-segments-1;indices.push(h-1,h,q-1,h,q,q-1)}
    }
   }
  }
@@ -73,11 +74,8 @@ export function athlete(scene,p,i,s,weave=null,distanceLOD=false){
   let rows=[];for(let j=0;j<=6;j++){let a=(j/6-.5)*PI;rows.push([y+sin(a)*ry,max(.0001,cos(a)*rx),max(.0001,cos(a)*rz),x,z])}
   loft(rows,col,b,n)
  }
- const chest=y=>blend(hip,spine,(y-.99)/.24)
- const trunk=[[.985,.154,.116,0,0,.65],[1.006,.179,.124],[1.04,.173,.126],[1.064,.177,.12],[1.11,.16,.112],[1.16,.159,.115],[1.21,.171,.12],[1.28,.189,.128],[1.35,.209,.136,0,.006],[1.405,.221,.143,0,.009],[1.45,.226,.138],[1.49,.222,.128],[1.51,.204,.115],[1.53,.164,.104],[1.547,.112,.094],[1.558,.081,.08],[1.559,.054,.055]]
- if(s!==0)loft(trunk.map(([y,x,z,...a])=>[y,x*width,z*width,...a]),(y,dx,dz)=>y>1.546||y>1.48&&abs(dx)>.85?trim:kit,chest,32,'kit')
  const neck=y=>blend(spine,head,(y-1.52)/.12)
- loft(s===0?[[1.52,.078,.072,0,-.014],[1.55,.068,.065,0,-.021],[1.58,.060,.062,0,-.026],[1.609,.057,.061,0,-.025],[1.628,.046,.050,0,-.025]]:[[1.52,.083,.08,0,0,.62],[1.57,.068,.072],[1.62,.062,.069,0,.006,.62],[1.665,.072,.075,0,.01]],skin,neck)
+ loft([[1.52,.078,.072,0,-.014],[1.55,.068,.065,0,-.021],[1.58,.060,.062,0,-.026],[1.609,.057,.061,0,-.025],[1.628,.046,.050,0,-.025]],skin,neck)
  const neckBase=[positions.slice(),color.slice(),indices.slice(),weights.slice(),joints.slice(),uv.slice()]
  function appendHead(data,scale=1){
   const start=positions.length/3,baseSkin=new T.Color(skin)
@@ -92,8 +90,8 @@ export function athlete(scene,p,i,s,weave=null,distanceLOD=false){
    const front=clamp((z+.015)/.10),side=clamp(abs(x)/.075),style=i%5
    const line=1.677+front*(.091+[.002,.014,-.009,.006,.019][style])+side*.018
    const hairMask=tone===0&&!(y<1.738&&abs(x)>.073&&z>-.044)?clamp((y-line+.004*sin(x*180+style))/.018):0
-   const grain=.9+.10*sin(x*1293+y*2047+z*736)
-   const fullness=[.002,.004,.0025,.003,.001][style]*hairMask
+   const grain=.87+.13*sin(x*1293+y*2047+z*736)
+   const fullness=[.007,.012,.0035,.009,.002][style]*hairMask
    positions.push(x*sx*jawWidth+x*fullness*8,y+fullness*clamp((y-1.72)/.11),z*sz+z*fullness*6+cheekDepth)
    const c=baseSkin.clone()
    if(tone===1)c.lerp(new T.Color('#80443b'),.38)
@@ -104,7 +102,7 @@ export function athlete(scene,p,i,s,weave=null,distanceLOD=false){
    if(tone===0){
     // Independently varied cheek warmth, beard shadow and subtle skin pigmentation.
     const beard=i%4===1||i%4===3?face*clamp((1.680-y)*45)*clamp((y-1.615)*45):0
-    c.lerp(new T.Color('#a55e45'),cheek*.06);c.multiplyScalar(1-.14*beard)
+    c.lerp(new T.Color('#a55e45'),cheek*.12);c.multiplyScalar(1-.20*beard)
     c.multiplyScalar(.98+.026*sin(x*137+y*89+z*193))
    }
    if(hairMask>0)c.lerp(new T.Color(hair).multiplyScalar(grain),hairMask)
@@ -113,53 +111,34 @@ export function athlete(scene,p,i,s,weave=null,distanceLOD=false){
   }
   for(const index of data.f)indices.push(start+index)
  }
- if(s===0)appendHead(distanceLOD?LOD.match.h:HEAD,distanceLOD?.0001:1)
- else{
- loft([[1.596,.018,.025,0,.074,.65],[1.605,.041,.052,0,.051,.8],[1.62,.06,.07,0,.034],[1.645,.074,.088,0,.018],[1.662,.08,.097,0,.01],[1.684,.085,.102,0,.009],[1.705,.089,.104,0,.008],[1.724,.09,.104,0,.005],[1.738,.091,.11,0,.006],[1.772,.089,.111,0,.003],[1.802,.078,.095],[1.827,.052,.074],[1.84,.008,.01]],skin,head,24,'face')
- loft([[1.673,.008,.013,0,.108],[1.681,.016,.017,0,.112],[1.688,.014,.021,0,.112],[1.715,.009,.008,0,.108],[1.738,.008,.005,0,.108]],skin,head,10)
- for(let side of [-1,1]){
-  detail(head,skin,.088*side,1.69,-.002,.013,.028,.017)
-  detail(head,'#281c19',.036*side,1.735,.105,.026,.004,.004)
-  detail(head,'#b89580',.036*side,1.719,.102,.016,.005,.004)
-  detail(head,'#251914',.036*side,1.719,.106,.006,.005,.002)
+ // Independently modeled protective equipment over the same anatomical head.
+ function helmet(){
+  if(!football)return
+  loft([[1.62,.104,.087,0,-.032],[1.66,.125,.112,0,-.035],[1.72,.137,.144,0,-.020],[1.79,.137,.155],[1.85,.110,.125],[1.898,.063,.073],[1.916,.001,.001]],(y,x,z)=>abs(x)<.09&&z<.15?trim:kit,head,32,'helmet')
+  // Curved mesh facemask: individually formed rails preserve visible face.
+  for(let y of [1.636,1.674,1.708])for(let k=-5;k<=5;k++){
+   const a=k*.165,x=.133*sin(a),z=.110+.075*cos(a)
+   detail(head,'#253042',x,y,z,.018,.008,.009,8)
+  }
+  for(let d of [-1,1]){
+   detail(head,'#303946',d*.112,1.68,.145,.012,.062,.010,10)
+   detail(head,'#141b26',d*.131,1.691,.012,.008,.027,.031,10)
+  }
  }
- detail(head,'#62342a',0,1.65,.107,.027,.003,.003)
- }
- let extra=[.018,.042,.006,.029,.003][i%5]
- if(s!==0)loft([[1.654,.062,.049,0,-.047],[1.693,.088,.072,0,-.034],[1.735,.094,.094,0,-.017],[1.765,.095,.117],[1.79+extra,.095,.114],[1.822+extra,.076,.098],[1.84+extra,.052,.073],[1.85+extra,.001,.001]],hair,head,24,'hair')
- if(football){
-  loft([[1.618,.114,.087,0,-.031],[1.67,.131,.107,0,-.031],[1.753,.137,.143],[1.79,.134,.155],[1.856,.103,.119],[1.886,.064,.077],[1.898,.001,.001]],(y,x)=>abs(x)<.13?trim:kit,head,24)
-  for(let y of [1.631,1.685])detail(head,'#253041',0,y,.143,.129,.008,.014)
-  for(let d of [-1,1])detail(head,'#202935',d*.087,1.67,.145,.007,.059,.009)
- }
- if(s!==0)loft([[.853,.143,.105],[.89,.174,.136],[.94,.185,.139],[1,.17,.118],[1.024,.158,.11]],pants,hip,24,'shorts')
+ appendHead(distanceLOD?LOD.match.h:HEAD,distanceLOD?.0001:1);helmet()
  for(let side of [-1,1]){
   let sx=side*shoulder,hx=side*.096
   const upper=bone(spine,sx,1.47),elbow=bone(upper,sx,1.15),hand=bone(elbow,sx,.888)
   const thigh=bone(hip,hx,.96),knee=bone(thigh,hx,.512),ankle=bone(knee,hx,.088)
   sides.push({side,upper,elbow,hand,thigh,knee,ankle})
-  if(s===0)continue
-  const armWeights=y=>y<.98?blend(hand,elbow,(y-.85)/.075):y>1.425?blend(upper,spine,(y-1.425)*6):blend(elbow,upper,(y-1.08)/.14)
-  let arm=[[.872,.032,.028],[.91,.033,.031],[.971,.039,.041],[1.035,.049,.053],[1.08,.052,.058],[1.116,.043,.048],[1.15,.042,.046],[1.182,.047,.049],[1.241,.057,.063],[1.295,.06,.068],[1.359,.058,.064],[1.405,.07,.076],[1.456,.081,.088],[1.495,.074,.077],[1.526,.052,.052],[1.54,.006,.006]]
-  loft(arm.map(([y,x,z])=>[y,x,z,sx,y<1.15?.008:-.003]),(y)=>y>.91&&y<.98&&(i+side)%3===0?trim:skin,armWeights)
-  if(!hoops)loft([[1.247,.069,.076],[1.258,.073,.08],[1.28,.071,.078],[1.345,.074,.084],[1.394,.088,.098],[1.45,.095,.102],[1.49,.09,.093],[1.524,.068,.078],[1.544,.029,.048],[1.55,.004,.005]].map(([y,x,z])=>[y,x*width,z*width,sx,0]),y=>y<1.265||football&&y>1.34&&y<1.4?trim:kit,armWeights,16,'shorts')
-  const glove=keeper||football?trim:skin
-  loft([[.733,.017,.026,sx,.028],[.754,.027,.039,sx,.016],[.81,.028,.047,sx,.006],[.849,.027,.046,sx,.004],[.886,.031,.03,sx,.009]],glove,hand,12)
-  detail(hand,glove,sx-side*.022,.815,.046,.016,.045,.016)
-  const legWeights=y=>y<.16?blend(ankle,knee,(y-.055)/.072):y>.84?blend(thigh,hip,(y-.84)/.19):blend(knee,thigh,(y-.439)/.142)
-  const leg=[[.061,.036,.042],[.119,.035,.044],[.171,.033,.046],[.224,.039,.055,-.005],[.292,.054,.067,-.015],[.346,.063,.074,-.019],[.397,.061,.065,-.014],[.449,.051,.058],[.49,.054,.06,.007],[.511,.06,.068,.009],[.548,.063,.07,.011],[.608,.074,.084,.013],[.675,.086,.095,.007],[.747,.096,.106],[.82,.099,.115],[.9,.096,.117],[.956,.078,.095]]
-  loft(leg.map(([y,x,z,o])=>[y,y>.57?x*.87:x,y>.57?z*.84:z,hx,o]),y=>football&&y>=.49?pants:skin,legWeights)
-  let cuff=hoops?.57:football?.45:.693
-  loft([[cuff,.1,.117],[cuff+.018,.101,.118],[cuff+.046,.099,.113],[.81,.108,.13],[.865,.108,.139],[.929,.098,.14],[.975,.082,.116]].map(([y,x,z])=>[y,x,z,hx,0]),(y,dx)=>dx*side>.89||y<cuff+.012?kit:pants,legWeights,20,'shorts')
-  const sock=hoops?.247:.484
-  loft([...leg.filter(row=>row[0]<sock),[sock-.018,hoops?.046:.057,.063],[sock,hoops?.047:.058,.063]].sort((a,b)=>a[0]-b[0]).map(([y,x,z,o])=>[y,x+.003,z+.004,hx,o]),y=>hoops||y>sock-.025||y<sock-.045&&y>sock-.064?trim:kit,legWeights)
-  loft([[.006,.053,.143,.076],[.021,.059,.15,.076],[.036,.058,.151,.076],[.06,.057,.141,.067],[.081,.052,.108,.037],[.11,.049,.075,.009],[.126,.045,.059],[.132,.038,.046]].map(([y,x,z,o])=>[y,x,z,hx,o]),(y,x)=>y<.03?'#1a2030':abs(x)>.9&&y>.05&&y<.082?trim:boot,ankle,18)
  }
  function appendBody(data){
   const start=positions.length/3,base=new T.Color(),palette=[skin,kit,kit,trim,pants,kit,boot,'#22242a']
   bodyStart=start
   for(let k=0;k<data.c.length;k++){
-   const x=data.p[k*3]*.0001,y=data.p[k*3+1]*.0001,z=data.p[k*3+2]*.0001,tone=data.c[k]
+   let x=data.p[k*3]*.0001,y=data.p[k*3+1]*.0001,z=data.p[k*3+2]*.0001,tone=data.c[k]
+   if(football&&y>1.21){const pad=clamp((y-1.21)/.15)*(1-clamp((y-1.48)/.10));x*=1+pad*.15;z*=1+pad*.12}
+   if(hoops&&tone===2){const side=x<0?-1:1;x=side*.198+(x-side*.198)*.89;z*=.92}
    positions.push(x,y,z)
    const glove=keeper&&tone===0&&y<.925&&abs(x)>.13&&y>.68
    base.set(glove?trim:palette[tone])
@@ -182,14 +161,14 @@ export function athlete(scene,p,i,s,weave=null,distanceLOD=false){
   }
   for(const j of data.f)indices.push(start+j)
  }
- if(s===0)appendBody(distanceLOD?LOD.match.b:BODY)
+ appendBody(distanceLOD?LOD.match.b:BODY)
  function buildGeometry(){
  const geometry=new T.BufferGeometry()
  for(let [k,v,n] of [['position',positions,3],['color',color,3],['skinWeight',weights,4],['skinIndex',joints,4],['uv',uv,2]])geometry.setAttribute(k,k==='skinIndex'?new T.Uint16BufferAttribute(v,n):new T.Float32BufferAttribute(v,n))
  geometry.setIndex(indices);geometry.computeVertexNormals()
- if(s===0){const part=new Float32Array(positions.length/3);part.set(bodyParts,bodyStart);geometry.setAttribute('bodyPart',new T.BufferAttribute(part,1))}
+ {const part=new Float32Array(positions.length/3);part.set(bodyParts,bodyStart);geometry.setAttribute('bodyPart',new T.BufferAttribute(part,1))}
  // Smooth duplicated seam normals so UV splits do not leave dark seams on the face or clothing.
- if(!s){
+ {
   const p=geometry.attributes.position,n=geometry.attributes.normal,groups=new Map()
   for(let j=0;j<p.count;j++){
    let key=[p.getX(j),p.getY(j),p.getZ(j)].map(x=>Math.round(x*100000)).join(',')
@@ -210,12 +189,11 @@ export function athlete(scene,p,i,s,weave=null,distanceLOD=false){
  let lowGeometry=distanceLOD?geometry:null,highGeometry=distanceLOD?null:geometry
  const shirtNumber=s===0?[9,11,7,10,8,6,3,4,5,2,1][p.j]||1:[10,7,12,4,1][p.j]||1
  let atlas=uniform(i,keeper?1:shirtNumber,s)
- const material=new T.MeshStandardMaterial({vertexColors:true,roughness:s===0?.79:.76,map:atlas,bumpMap:weave,bumpScale:weave?.0035:0})
+ const material=new T.MeshStandardMaterial({vertexColors:true,roughness:s===0?.79:.76,map:atlas,bumpMap:weave,bumpScale:weave?.002:0})
  const clothClock={value:0},clothSpeed={value:0}
- material.customProgramCacheKey=()=>s===0?'arena-soccer-tailored-v2':'arena-legacy-kit'
+ material.customProgramCacheKey=()=> 'arena-match-tailored-v3-'+s
  material.onBeforeCompile=shader=>{
-  if(s!==0){shader.fragmentShader=shader.fragmentShader.replace('#include <color_fragment>','diffuseColor.rgb = mix(vColor.rgb, vec3(0.96), 1.0-diffuseColor.r);');return}
-  Object.assign(shader.uniforms,{clothClock,clothSpeed,kitColor:{value:new T.Color(kit)},trimColor:{value:new T.Color(trim)},shortsColor:{value:new T.Color(pants)},skinColor:{value:new T.Color(skin)},bootColor:{value:new T.Color(boot)},keeperKit:{value:keeper?1:0},redKit:{value:p.team?1:0}})
+  Object.assign(shader.uniforms,{clothClock,clothSpeed,kitColor:{value:new T.Color(kit)},trimColor:{value:new T.Color(trim)},shortsColor:{value:new T.Color(pants)},skinColor:{value:new T.Color(skin)},bootColor:{value:new T.Color(boot)},keeperKit:{value:keeper?1:0},redKit:{value:p.team?1:0},sportKind:{value:s}})
   shader.vertexShader='attribute float bodyPart; varying float vBody; varying vec3 vBind; uniform float clothClock, clothSpeed;\n'+shader.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
    vBody=bodyPart; vBind=position;
    // Restrained fabric motion: sleeve and jersey edges move with exertion.
@@ -223,55 +201,75 @@ export function athlete(scene,p,i,s,weave=null,distanceLOD=false){
    float folds=sin(position.y*52.+position.x*41.+clothClock*8.)+sin(position.z*73.-clothClock*6.);
    transformed+=normal*folds*jersey*(.0012+.0019*clothSpeed);
    `)
-  shader.fragmentShader='varying float vBody; varying vec3 vBind; uniform vec3 kitColor, trimColor, shortsColor, skinColor, bootColor; uniform float keeperKit, redKit;\n'+shader.fragmentShader.replace('#include <color_fragment>',`
+  shader.fragmentShader='varying float vBody; varying vec3 vBind; uniform vec3 kitColor, trimColor, shortsColor, skinColor, bootColor; uniform float keeperKit, redKit, sportKind;\n'+shader.fragmentShader.replace('#include <color_fragment>',`
    vec3 pigment=vColor.rgb;
+   float y=vBind.y, ax=abs(vBind.x), z=vBind.z;
+   float textile=0., skinRegion=1.-step(.5,vBody), bootRegion=0.;
    if(vBody>.5){
-    float y=vBind.y;
     bool arm=vBody>1.5;
-    bool cloth=false;
+    skinRegion=0.;
     if(arm){
-     pigment=skinColor;
-     if(y>1.29){pigment=kitColor;cloth=true;}
-     else if(y>1.255){pigment=trimColor;cloth=true;}
-     else if(keeperKit>.5&&y<.925&&y>.68){pigment=trimColor;}
-    }else if(y>1.555){pigment=skinColor;}
-    else if(y>1.531){pigment=trimColor;cloth=true;}
-    else if(y>.98){pigment=kitColor;cloth=true;
-     if(redKit>.5&&vBind.z>.025&&y>1.41+vBind.x*.14&&y<1.427+vBind.x*.14)pigment=vec3(.81,.56,.48);}
-    else if(y>.686){pigment=shortsColor;cloth=true;}
-    else if(y>.515){pigment=skinColor;}
-    else if(y>.485){pigment=trimColor;cloth=true;}
-    else if(y>.132){pigment=kitColor;cloth=true;}
-    else if(y>.029){pigment=bootColor;
-     if(y<.048)pigment=mix(pigment,vec3(.025,.028,.038),.35);}
-    else pigment=vec3(.017,.019,.024);
-    if(cloth)pigment*=.96+.035*sin(vBind.x*81.+y*56.)+.019*sin(vBind.z*113.+y*31.);
-    else if(y>.50)pigment*=.982+.019*sin(vBind.x*235.+y*113.+vBind.z*214.);
-   
+     pigment=skinColor;skinRegion=1.;
+     if(sportKind!=1.&&y>1.29){pigment=kitColor;textile=1.;skinRegion=0.;}
+     else if(sportKind!=1.&&y>1.255){pigment=trimColor;textile=1.;skinRegion=0.;}
+     else if((keeperKit>.5||sportKind==2.)&&y<.925&&y>.68){pigment=trimColor;textile=1.;skinRegion=0.;}
+    }else if(y>1.555){pigment=skinColor;skinRegion=1.;}
+    else if(y>1.531){pigment=trimColor;textile=1.;}
+    else if(y>.98){
+     pigment=kitColor;textile=1.;
+     // Tonal, diagonal woven panels, shoulder trim and a narrow side insert.
+     float panel=step(.0,sin(47.*(vBind.x*.55+y*.75)));
+     pigment*=.91+.09*panel;
+     if(ax>.15&&y<1.42)pigment=mix(pigment,kitColor*.42,smoothstep(.155,.215,ax));
+     float seam=1.-smoothstep(.003,.011,abs(ax-.145));
+     pigment=mix(pigment,trimColor,.62*seam*smoothstep(1.06,1.13,y)*(1.-smoothstep(1.44,1.49,y)));
+     if(y>1.46&&ax>.112||y<1.01)pigment=mix(pigment,trimColor,.65);
+    }else if(y>(sportKind==1.?.62:sportKind==2.?.48:.686)){
+     pigment=shortsColor;textile=1.;
+     float edge=1.-smoothstep(.006,.013,abs(ax-.175));
+     pigment=mix(pigment,kitColor,.80*edge);
+    }else if(y>(sportKind==1.?.20:sportKind==2.?.45:.515)){pigment=skinColor;skinRegion=1.;}
+    else if(y>(sportKind==1.?.17:.485)&&sportKind!=2.){pigment=trimColor;textile=1.;}
+    else if(y>.132){pigment=sportKind==1.?trimColor:kitColor;textile=1.;}
+    else if(y>.029){pigment=bootColor;bootRegion=1.;
+     if(y<.048)pigment=mix(pigment,vec3(.025,.028,.038),.35);
+     float lace=1.-smoothstep(.0015,.004,abs(sin(z*420.))*.01);
+     pigment=mix(pigment,trimColor,.55*lace*step(.07,y)*step(.04,z)*step(z,.14));}
+    else {pigment=vec3(.017,.019,.024);bootRegion=1.;}
    }
-   diffuseColor.rgb=mix(pigment,vec3(.96),1.-diffuseColor.r);
+   if(vBody<.5&&sportKind==2.&&y>1.62){skinRegion=0.;bootRegion=1.;}
+   // Fine texture is evaluated in the anatomical bind space. No texture
+   // sliding as the skinned model moves; contrast falls off with distance.
+   float micro=sin(vBind.x*765.+y*284.+z*517.)*sin(y*681.-vBind.x*301.+z*297.);
+   float grain=sin(vBind.x*173.+y*216.+z*137.)*sin(y*255.+z*117.);
+   float seamShade=.94+.065*sin(vBind.x*81.+y*56.)+.035*sin(z*113.+y*31.);
+   pigment*=mix(1.,seamShade*(.985+.075*micro),textile);
+   pigment*=mix(1.,.98+.032*grain+.014*micro,skinRegion);
+   diffuseColor.rgb=mix(pigment,vec3(.93,.95,.91),1.-diffuseColor.r);
   `).replace('#include <roughnessmap_fragment>',`
    #include <roughnessmap_fragment>
-   // Skin, performance textile and boots have different surface response.
-   float skinRegion=1.-step(.5,vBody);
-   if(vBody>.5){
-    float y=vBind.y;
-    if(vBody>1.5)skinRegion=1.-step(1.255,y);
-    else skinRegion=step(.515,y)*(1.-step(.686,y))+step(1.555,y);
-   }
-   roughnessFactor=mix(.84,.55,clamp(skinRegion,0.,1.));
-   if(vBody>.5&&vBind.y<.132)roughnessFactor=.58;
+   roughnessFactor=mix(.78,.53,skinRegion);
+   roughnessFactor=mix(roughnessFactor,.91,textile);
+   roughnessFactor=mix(roughnessFactor,sportKind==2.&&vBody<.5?.26:.44,bootRegion);
+  `).replace('#include <normal_fragment_maps>',`
+   #include <normal_fragment_maps>
+   float relief=textile*.0007*micro+skinRegion*.00015*grain;
+   normal=normalize(normal+vec3(dFdx(relief),dFdy(relief),0.)*.65);
+  `).replace('#include <emissivemap_fragment>',`
+   #include <emissivemap_fragment>
+   totalEmissiveRadiance+=diffuseColor.rgb*vec3(.043,.025,.019)*skinRegion;
   `);
+
  }
 
  const mesh=new T.SkinnedMesh(geometry,material);mesh.add(bones[0]);root.add(mesh);mesh.bind(new T.Skeleton(bones));mesh.frustumCulled=true;mesh.boundingSphere=new T.Sphere(new T.Vector3(0,.9,0),1.65);mesh.castShadow=true;mesh.receiveShadow=true
  if(!s)mesh.scale.set([1.02,.94,1.065,.985,1.036][i%5],[1.012,.955,1.047,.986,1.024][i%5],[1.02,.96,1.035,.98,1.012][i%5])
- else mesh.scale.setScalar((hoops?1.071:1)*[1,.983,1.035,.994,1.02][i%5])
+ else mesh.scale.set((football?1.09:1)*[1,.983,1.035,.994,1.02][i%5],(hoops?1.075:1)*[1,.983,1.035,.994,1.02][i%5],football?1.07:1)
  function setDetail(high){
   if(!distanceLOD)return
   if(high&&!highGeometry){
    ;[positions,color,indices,weights,joints,uv]=neckBase.map(a=>a.slice());bodyParts=[];bodyStart=-1
-   appendHead(HEAD);appendBody(BODY);highGeometry=buildGeometry()
+   appendHead(HEAD);helmet();appendBody(BODY);highGeometry=buildGeometry()
    positions=[];color=[];indices=[];weights=[];joints=[];uv=[];bodyParts=[]
   }
   const wanted=high?highGeometry:lowGeometry
@@ -280,7 +278,7 @@ export function athlete(scene,p,i,s,weave=null,distanceLOD=false){
  function disposeDetail(){if(lowGeometry&&lowGeometry!==mesh.geometry)lowGeometry.dispose();if(highGeometry&&highGeometry!==mesh.geometry)highGeometry.dispose()}
  if(distanceLOD){positions=[];color=[];indices=[];weights=[];joints=[];uv=[];bodyParts=[]}
  const halo=new T.Mesh(new T.RingGeometry(.45,.492,56),new T.MeshBasicMaterial({color:p.team?0xff536a:0x62eaff,side:T.DoubleSide}));halo.rotation.x=-PI/2;halo.position.y=.018;root.add(halo)
- const marker=new T.Mesh(new T.ConeGeometry(.105,.15,4),new T.MeshBasicMaterial({color:p.team?0xff5467:0x5bddff}));marker.rotation.z=PI;marker.position.y=2.2;root.add(marker)
+ const marker=new T.Mesh(new T.ConeGeometry(.073,.115,4),new T.MeshBasicMaterial({color:p.team?0xff5467:0x5bddff}));marker.rotation.z=PI;marker.position.y=2.04;root.add(marker)
  const feet=sides.map(({side})=>({side,x:p.x,z:p.z,grounded:false,initialized:false}))
  const down=new T.Vector3(0,-1,0),forwardAxis=new T.Vector3(0,0,1)
  const inverseHip=new T.Quaternion(),inverseLeg=new T.Quaternion(),chain=new T.Quaternion(),basis=new T.Matrix4()
@@ -421,7 +419,7 @@ export function athlete(scene,p,i,s,weave=null,distanceLOD=false){
    bones[elbow].rotation.set(fore,0,-side*.08)
    bones[hand].rotation.x=.12+raise*swing*.6
   }
-  marker.visible=g.a.includes(i)&&s===0;halo.visible=g.a.includes(i)&&s!==0;marker.position.y=2.18+jump+.03*sin(clock*5)
+  marker.visible=g.a.includes(i)&&s===0;halo.visible=g.a.includes(i)&&s!==0;marker.position.y=2.04+jump+.03*sin(clock*5)
  }
  return {animate,mesh,root,setDetail,disposeDetail}
 }

@@ -7,7 +7,7 @@ import assert from 'node:assert/strict'
 let gpu=false,calls=0
 const T={...Three,WebGLRenderer:class {
  shadowMap={};setPixelRatio(){} setSize(){} dispose(){}
- render(scene,camera){scene.updateMatrixWorld();camera.updateMatrixWorld();let meshes=0;scene.traverse(o=>{if(o.isMesh)meshes++;assert(o.matrixWorld.elements.every(Number.isFinite))});assert(meshes>50);let rigs=0;scene.traverse(o=>{if(!o.isSkinnedMesh)return;rigs++;o.skeleton.update();assert(o.skeleton.bones.length===15);assert(o.geometry.attributes.position.count>1200);assert(o.skeleton.boneMatrices.every(Number.isFinite))});assert(rigs>=6);calls++}
+ render(scene,camera){scene.updateMatrixWorld();camera.updateMatrixWorld();let meshes=0;scene.traverse(o=>{if(o.isMesh)meshes++;assert(o.matrixWorld.elements.every(Number.isFinite))});assert(meshes>50);let crowds=0;scene.traverse(o=>{if(o.name==='Animated supporter section'){assert(o.isInstancedMesh&&o.count>50);crowds++}});assert.equal(crowds,12,'Every arena must have 3D animated audiences');let rigs=0;scene.traverse(o=>{if(!o.isSkinnedMesh)return;rigs++;o.skeleton.update();assert(o.skeleton.bones.length===15);assert(o.geometry.attributes.position.count>1200);assert(o.skeleton.boneMatrices.every(Number.isFinite))});assert(rigs>=6);calls++}
 }}
 const createView=new Function('T','athlete','LOD',readFileSync('dist/view.js','utf8').replace(/^import .*\n/gm,'').replace('export function','function')+';return createView')(T,athlete,LOD)
 global.Image=class {};global.devicePixelRatio=1
@@ -111,3 +111,14 @@ distanceRig.setDetail(false)
 assert.equal(distanceRig.mesh.geometry.attributes.position.count,lowCount)
 distanceRig.disposeDetail();distanceRig.mesh.geometry.dispose()
 console.log('Blender mesh distance switching verified against the full athlete rig')
+for(const sport of [1,2]){
+ const g=match(sport),player=athlete(new Three.Scene(),g.p[0],0,sport,null,true)
+ const lower=player.mesh.geometry.attributes.position.count
+ player.setDetail(true)
+ assert(player.mesh.geometry.attributes.position.count>15000,'All sports must use the full anatomical mesh on close cameras')
+ assert(player.mesh.geometry.attributes.position.count>lower)
+ player.setDetail(false)
+ assert.equal(player.mesh.geometry.attributes.position.count,lower)
+ player.disposeDetail();player.mesh.geometry.dispose()
+}
+console.log('Basketball and football now use the anatomical LOD rig, with full close-up geometry')
