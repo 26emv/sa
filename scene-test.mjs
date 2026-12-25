@@ -1,4 +1,4 @@
-import {athlete} from './dist/athlete.js'
+import {athlete,capturedGait} from './dist/athlete.js'
 import LOD from './dist/assets/player-lod.js'
 import * as Three from './dist/assets/three.module.min.js'
 import {match,step} from './dist/engine.js'
@@ -53,6 +53,28 @@ state.team=1;state.score[0]++;sound.update(state)
 assert(spoken.at(-1).includes('Goal! Blue'))
 sound.stop()
 console.log('Soccer cameras, recorded crowd, kick, footsteps, whistle and commentary triggers passed')
+const court=match(1),courtSound=createSound(ctx,court)
+await new Promise(resolve=>setTimeout(resolve,0))
+court.wait=0;court.flight=null;court.o=0;court.tick=1;court.p[0].charge=0
+court.p[0].vx=4;court.p[0].dir=1.2;courtSound.update(court);courtSound.update(court)
+assert.equal(starts.filter(x=>x==='assets/bounce.mp3').length,1)
+assert.equal(starts.filter(x=>x==='assets/squeak.mp3').length,1)
+court.tick+=.5;courtSound.update(court)
+assert.equal(starts.filter(x=>x==='assets/bounce.mp3').length,2)
+courtSound.stop()
+const grid=match(2),gridSound=createSound(ctx,grid)
+await new Promise(resolve=>setTimeout(resolve,0))
+grid.wait=0;grid.flight={target:1};gridSound.update(grid)
+grid.flight=null;grid.o=1;gridSound.update(grid);gridSound.update(grid)
+assert.equal(starts.filter(x=>x==='assets/catch.mp3').length,1)
+gridSound.stop()
+console.log('Basketball floor impacts, shoe turns and football catch recordings passed')
+// Motion samples must loop continuously and produce distinct real walking/running poses.
+const first=capturedGait(0,1),loop=capturedGait(Math.PI*2,1),quarter=capturedGait(Math.PI*.5,1)
+assert.deepEqual(first,loop)
+assert(first.every(Number.isFinite)&&Math.abs(first[4]-quarter[4])>.04)
+assert(Math.abs(capturedGait(1,0)[14]-capturedGait(1,1)[14])>.1)
+console.log('Captured walk/run interpolation and loop verified')
 // Animated soccer rig: exercise slow movement, sprint, direction reversal and a kick.
 // Grounded ankles should sometimes remain almost stationary while the root advances.
 const motion=match(0),rig=athlete(new Three.Scene(),motion.p[0],0,0)

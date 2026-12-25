@@ -1,0 +1,20 @@
+PRO ARENA — captured locomotion attribution
+
+The Ohio State University Advanced Computing Center for the Arts and Design
+(ACCAD), Motion Lab, Open Motion Project — Male1 BVH walk and run.
+https://accad.osu.edu/research/motion-lab/mocap-system-and-data
+https://accad.osu.edu/sites/accad.osu.edu/files/Male1_bvh.zip
+Licensed under Creative Commons Attribution 3.0 Unported (CC BY 3.0).
+https://creativecommons.org/licenses/by/3.0/
+
+Adaptations: imported and evaluated in Blender by GitHub Actions run 51726149432;
+selected repeating gait cycles, removed root travel, scaled and transformed to
+Arena coordinate axes, resampled 48 frames, blended cycle endpoints, and
+retargeted motion parameters to the fictional player rig with ground-contact IK.
+Only derived gait parameters are distributed; no original BVH archive or video.
+No endorsement by OSU or the original performer is implied.
+
+Archive SHA-256: 1cd26aeac2ee7f20e3c0fe5082e633201bb136a714ae8f684a4f34c4421f4627
+Male1_B3_Walk.bvh SHA-256: 5acbd06ab7f5f0dcaa5b70c1caeba3e972e1472050ab92f9b8846ac1c8cd034e
+Male1_C03_Run.bvh SHA-256: 90bec698aea33584e4792d581946c1452d7cad0a29a4ee2656df0e04613bb95a
+Derived player-motion.js SHA-256: 7cc21bfff25ca83b708da18c01932fc2eff1868673b6a96083bd93a5e6a8aecf

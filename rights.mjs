@@ -17,7 +17,10 @@ const recordings={
  'crowd.mp3':'https://freesound.org/people/Bansemer/sounds/160493/',
  'kick.mp3':'https://freesound.org/people/musita182/sounds/261267/',
  'steps.mp3':'https://freesound.org/people/saangosu/sounds/781080/',
- 'whistle.mp3':'https://freesound.org/people/Chaos-Kid/sounds/817398/'
+ 'whistle.mp3':'https://freesound.org/people/Chaos-Kid/sounds/817398/',
+ 'bounce.mp3':'https://freesound.org/people/DigPro120/sounds/859910/',
+ 'squeak.mp3':'https://freesound.org/people/conradts/sounds/190558/',
+ 'catch.mp3':'https://freesound.org/people/trevornau22fv/sounds/94647/'
 }
 const code=['index.html',...['index.html','style.css','app.js','athlete.js','engine.js','view.js','icons.js','rooms.js'].map(x=>'dist/'+x)]
 const root=['.git','.github','.nojekyll','README.md','AGENTS.md','PLAN.md','RIGHTS.md','dist','index.html','assets.json','rights.mjs','test.mjs','scene-test.mjs','package.json']
@@ -38,6 +41,24 @@ function verifyFile(name,bytes,entry=files[name]){
       assert(files['recordings-notice.txt']?.license==='CC0-1.0')
       assert(bytes.length>1000&&bytes.length<320000,'Recording exceeds size budget or is invalid')
       assert(bytes.subarray(0,3).toString()==='ID3'||(bytes[0]===255&&(bytes[1]&224)===224),'Expected MP3')
+    }
+  }else if(entry.license==='CC-BY-3.0'){
+    assert(['player-motion.js','motion-notice.txt'].includes(name))
+    assert.equal(entry.source,'https://accad.osu.edu/sites/accad.osu.edu/files/Male1_bvh.zip')
+    assert.equal(entry.input_sha256,'1cd26aeac2ee7f20e3c0fe5082e633201bb136a714ae8f684a4f34c4421f4627')
+    assert.equal(files['motion-notice.txt']?.license,'CC-BY-3.0')
+    const src=bytes.toString('utf8')
+    if(name==='motion-notice.txt'){
+      assert(src.includes('https://creativecommons.org/licenses/by/3.0/'))
+      assert(src.includes(entry.source)&&src.includes(entry.input_sha256)&&src.includes('Ohio State University'))
+      assert(src.includes(files['player-motion.js'].sha256))
+    }else{
+      const gait=JSON.parse(src.split('export default ')[1])
+      assert.deepEqual(Object.keys(gait).sort(),['run','walk'])
+      for(const c of Object.values(gait)){
+        assert(c.duration>.35&&c.duration<1.8&&c.distance>.35&&c.distance<5)
+        assert(c.frames.length===48&&c.frames.every(f=>f.length===16&&f.every(v=>Number.isFinite(v)&&Math.abs(v)<3.15)))
+      }
     }
   }else if(entry.license==='CC0-1.0'){
     assert(['player-head.js','player-body.js','player-lod.js','head-notice.txt'].includes(name),'Unreviewed CC0 source '+name)

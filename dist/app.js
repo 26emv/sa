@@ -193,7 +193,7 @@ function stadiumAudio(ctx,game){
  crowd.connect(bus);crowd.gain.value=.085
  grass.connect(bus);grass.gain.value=0
  const initialTime=game.time
- let active=true,paused=false,loops=[],effects=new Set(),buffers={},last=game.events,time=game.time,score=game.score[0]+game.score[1],next=8,team=game.team
+ let active=true,paused=false,loops=[],effects=new Set(),buffers={},last=game.events,time=game.time,score=game.score[0]+game.score[1],next=8,team=game.team,lastFlight=!!game.flight,lastBeat=-1,lastSqueak=-10,lastHeading=0,lastSpeed=0
  function load(name){
   if(!recordedBuffers.has(name)){
    const promise=fetch('assets/'+name+'.mp3').then(r=>{if(!r.ok)throw Error('Audio unavailable');return r.arrayBuffer()}).then(b=>ctx.decodeAudioData(b)).catch(()=>{recordedBuffers.delete(name);return null})
@@ -216,7 +216,10 @@ function stadiumAudio(ctx,game){
   src.onended=()=>{effects.delete(src);src.disconnect();amp.disconnect()};src.start()
  }
  loop('crowd',crowd)
- if(game.s===0){loop('steps',grass);load('kick')}
+ if(game.s!==1)loop('steps',grass)
+ if(game.s===0)load('kick')
+ if(game.s===1){load('bounce');load('squeak')}
+ if(game.s===2)load('catch')
  load('whistle').then(()=>{if(active&&time>initialTime-4)play('whistle',.27)})
  const voice=window.speechSynthesis
  function call(words,pa=false){
@@ -226,21 +229,32 @@ function stadiumAudio(ctx,game){
   line.lang='en-US';line.rate=pa?.93:1.08;line.pitch=pa?.85:1.03
   voice.speak(line)
  }
- if(game.s===0)call('Welcome to Pro Arena. We are under way!')
+ call('Welcome to Pro Arena. We are under way!')
  return {
   update(state){
    const t=ctx.currentTime,total=state.score[0]+state.score[1],p=state.p[state.o]||state.p[state.a[0]]
    const speed=p?Math.hypot(p.vx,p.vz):0
-   if(state.s===0)grass.gain.setTargetAtTime(paused||state.wait>0?0:Math.min(.42,speed*.048),t,.16)
+   if(state.s!==1)grass.gain.setTargetAtTime(paused||state.wait>0?0:Math.min(.42,speed*.048),t,.16)
+   if(state.s===1&&p&&state.o>=0&&!state.flight&&state.wait<=0&&!p.charge){
+    // Match the visible dribble animation's contact frequency.
+    const beat=Math.floor(state.tick*8/Math.PI)
+    if(beat!==lastBeat){play('bounce',.74+Math.min(.24,speed*.035));lastBeat=beat}
+   }
+   if(state.s===1&&p&&state.wait<=0&&state.tick-lastSqueak>.55){
+    const delta=p.dir-lastHeading,turn=Math.abs(Math.atan2(Math.sin(delta),Math.cos(delta)))
+    if(speed>2.4&&turn>.20||lastSpeed-speed>1.3){play('squeak',.38);lastSqueak=state.tick}
+   }
+   if(state.s===2&&lastFlight&&!state.flight&&state.o>=0&&state.wait<=0)play('catch',.96)
+   lastFlight=!!state.flight;lastHeading=p?.dir||0;lastSpeed=speed
    if(total>score){
     crowd.gain.cancelScheduledValues(t);crowd.gain.setTargetAtTime(.68,t,.12);crowd.gain.setTargetAtTime(.085,t+2,.90)
-    if(state.s===0)call('Goal! '+(state.team?'Blue':'Red')+' score! '+state.score.join(' to '));score=total;next=state.tick+6
+    call(state.s===0?'Goal! '+(state.team?'Blue':'Red')+' score! '+state.score.join(' to '):(state.s===1?'Basket! ':'Touchdown! ')+'The score is '+state.score.join(' to '));score=total;next=state.tick+6
    }else if(last!==state.events&&state.flight&&state.s===0){
     play('kick',state.flight.points?1.45:1.02,.94+Math.random()*.12)
     if(state.flight.points&&state.tick>next){call('Goes for goal!');next=state.tick+5}
    }else if(last!==state.events&&state.wait>0){play('whistle',.32)}
    else if(state.s===0&&team!==state.team&&state.tick>next){call(state.team?'Red win it back.':'Blue take possession.');next=state.tick+12}
-   if(state.s===0)for(const [at,line] of [[120,'Two minutes left to go.'],[60,'One minute remaining.'],[10,'Ten seconds left.']])if(time>at&&state.time<=at)call(line,true)
+   for(const [at,line] of [[120,'Two minutes left to go.'],[60,'One minute remaining.'],[10,'Ten seconds left.']])if(time>at&&state.time<=at)call(line,true)
    last=state.events;team=state.team;time=state.time
   },
   pause(on){paused=on;bus.gain.value=on?0:.77;if(on)voice?.cancel()},

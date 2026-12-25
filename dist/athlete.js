@@ -2,8 +2,13 @@ import * as T from './assets/three.module.min.js'
 import HEAD from './assets/player-head.js'
 import BODY from './assets/player-body.js'
 import LOD from './assets/player-lod.js'
+import MOTION from './assets/player-motion.js'
 const {sin,cos,PI,abs,min,max}=Math,clamp=(x,a=0,b=1)=>max(a,min(b,x)),mix=(a,b,t)=>a+(b-a)*t
 const tau=PI*2,angle=a=>Math.atan2(sin(a),cos(a)),smoothKick=t=>t*t*(3-2*t)
+export function capturedGait(phase,running){
+ const f=((phase/tau)%1+1)%1*48,i=Math.floor(f),t=f-i,j=(i+1)%48,w=MOTION.walk.frames,r=MOTION.run.frames
+ return w[i].map((v,k)=>mix(mix(v,w[j][k],t),mix(r[i][k],r[j][k],t),running))
+}
 const names=['VEGA','KING','ROSSI','SANTOS','COLE','SILVA','BANKS','PARK','MILLS','CRUZ','REED','FLORES','BELL','VALE','MARIN','KIM','HAYES','RIVERA','SHAW','COSTA','STONE','LOPEZ']
 function uniform(i,n,s){
  const c=document.createElement('canvas');c.width=512;c.height=256
@@ -316,7 +321,10 @@ export function athlete(scene,p,i,s,weave=null,distanceLOD=false){
   yaw+=reset?turn:clamp(turn*damp(13),-dt*10,dt*10)
   root.rotation.y=yaw
   lean=mix(lean,clamp(turn,-1,1)*pace,damp(8))
-  phase+=dt*tau*clamp(speed/(s===0?1.02+speed*.218:1.65+speed*.256),0,s===0?3.1:2.61)
+  const gaitBlend=clamp((speed-1.6)/3.0),motionWeight=clamp((speed-.25)/1.0)
+  const strideDistance=mix(MOTION.walk.distance,MOTION.run.distance,gaitBlend)
+  phase+=dt*tau*clamp(speed/(s===0?strideDistance:1.65+speed*.256),0,s===0?3.1:2.61)
+  const captured=capturedGait(phase,gaitBlend)
   let stride=sin(phase),bounce=cos(2*phase)
   let release=clamp(q.kick/.32),swing=sin(PI*release),jump=hoops&&q.shot?swing*.35:0
   carry=mix(carry,has?1:0,damp(18));def=mix(def,attack?0:1,damp(8))
@@ -325,16 +333,16 @@ export function athlete(scene,p,i,s,weave=null,distanceLOD=false){
   let contest=hoops&&!attack&&Math.hypot(q.x-g.ball.x,q.z-g.ball.z)<2.25&&((g.p[g.o]?.charge||0)>.12||g.flight?.points)?1:0
   blocking=mix(blocking,contest,damp(19));let reach=clamp((q.catchTime||0)/.32)
   let crouch=set*.24+def*(1-pace*.7)*.093+windup*.082
-  let hipY=s===0?.912-crouch*.35+.012*pace*bounce-.024*run:.946-crouch+pace*(.014+.032*bounce-.029*run)+.008*sin(clock*3.7)
+  let hipY=s===0?.912-crouch*.35+captured[6]*motionWeight-.012*run:.946-crouch+pace*(.014+.032*bounce-.029*run)+.008*sin(clock*3.7)
   const goals=[]
   if(s===0){
-   const sc=sin(yaw),cc=cos(yaw),strideDuty=.55-.19*run
+   const sc=sin(yaw),cc=cos(yaw),strideDuty=.55-.19*gaitBlend
    const local=(x,z)=>({x:(cc*(x-root.position.x)-sc*(z-root.position.z))/mesh.scale.x,z:(sc*(x-root.position.x)+cc*(z-root.position.z))/mesh.scale.z})
    const world=(x,z)=>({x:root.position.x+cc*x*mesh.scale.x+sc*z*mesh.scale.z,z:root.position.z-sc*x*mesh.scale.x+cc*z*mesh.scale.z})
    for(const f of feet){
     const cycle=((phase/tau+(f.side===1?0:.5))%1+1)%1,stance=cycle<strideDuty
     const neutral=world(f.side*.112,.015)
-    const lead=.18+.12*run,foot=world(f.side*.112,lead)
+    const i=f.side===1?3:0,lead=.25+.08*gaitBlend,foot=world(f.side*.112,lead)
     if(reset||speed<.32||!f.initialized){f.x=neutral.x;f.z=neutral.z;f.grounded=false;f.initialized=true}
     let target,roll=0
     if(speed<.32){target={x:f.side*.112,y:.088,z:.015}}
@@ -352,6 +360,10 @@ export function athlete(scene,p,i,s,weave=null,distanceLOD=false){
      const t=clamp((cycle-strideDuty)/(1-strideDuty)),u=t*t*(3-2*t)
      const back=local(f.x,f.z)
      target={x:mix(clamp(back.x,f.side*.112-.12,f.side*.112+.12),f.side*.112,u),z:mix(clamp(back.z,-.40,.25),lead,u),y:.088+sin(t*PI)*(.115+.13*run)}
+     const seam=sin(t*PI),captureWeight=.75*motionWeight*clamp(seam*2)
+     target.x=mix(target.x,captured[i]+f.side*.045,captureWeight)
+     target.z=mix(target.z,clamp(captured[i+2],-.44,.37),captureWeight)
+     target.y=mix(target.y,.088+clamp(captured[i+1],0,.42),captureWeight)
      roll=sin(t*PI)*(.18+.22*run)
     }
     // The release event remains immediate for responsive controls. Its first
@@ -366,8 +378,8 @@ export function athlete(scene,p,i,s,weave=null,distanceLOD=false){
    }
   }
   bones[hip].position.set(.026*stride*pace,hipY+jump,0)
-  bones[hip].rotation.set(0,-stride*.14*pace,-lean*.21)
-  bones[spine].rotation.set(.055+.42*set+.25*run+.1*pace+crouch*1.6+.005*sin(clock*3.8),stride*.35*pace+(football?.32*swing:0),-lean*.12+(q.bump||0))
+  bones[hip].rotation.set(0,s===0?captured[8]*motionWeight:-stride*.14*pace,-lean*.21)
+  bones[spine].rotation.set(.055+.42*set+(s===0?captured[7]*motionWeight:.25*run+.1*pace)+crouch*1.6+.005*sin(clock*3.8),(s===0?captured[9]*motionWeight:stride*.35*pace)+(football?.32*swing:0),-lean*.12+(q.bump||0))
   const lookBall=angle(Math.atan2(g.ball.x-q.x,g.ball.z-q.z)-yaw)
   const scan=s===0&&!has?clamp(lookBall,-.62,.62)*(.65-.32*run):0
   bones[head].rotation.set(-.05-.21*run-.38*set-.07*pace,-stride*.12*pace+clamp(turn,-.5,.5)+scan,lean*.16)
@@ -396,7 +408,11 @@ export function athlete(scene,p,i,s,weave=null,distanceLOD=false){
    if(football&&side===-1){arm=mix(arm,-1.93,swing);fore=mix(fore,-.48,swing)}
    if(hoops&&side===1){arm=mix(arm,-.31,carry);fore=mix(fore,-.37-.88*abs(sin(g.tick*8)),carry)}
    if(hoops){arm=mix(arm,-1.65-.94*swing,raise);fore=mix(fore,-1.27+.94*swing,raise);spread=mix(spread,.13,raise)}
-   if(s===0){spread+=.22*Math.abs(lean)+.32*kick;fore-=.12*run;arm+=.16*lean*side}
+   if(s===0){
+    const a=side===1?13:10,m=motionWeight*.92
+    arm=mix(arm,captured[a],m);fore=mix(fore,captured[a+1],m);spread=mix(spread,captured[a+2],m)
+    spread+=.22*Math.abs(lean)+.32*kick;fore-=.12*run;arm+=.16*lean*side
+   }
    if(keeper&&def)spread+=.28
    if(football&&set){arm=-.81;fore=-.16;spread=.21}
    if(hoops){arm=mix(arm,-2.65,blocking);fore=mix(fore,-.28,blocking);spread=mix(spread,.31,blocking)}
