@@ -86,7 +86,18 @@ async function play(touch,flat){
     await press(page.locator('#camera'))
     assert.notEqual(await page.locator('#camera').innerText(),before)
     const time=await page.locator('#time').innerText()
-    await page.waitForFunction(t=>document.querySelector('#time').innerText!==t,time)
+    // Gridiron deliberately stops the clock between downs until a new snap.
+    // Hold a real input until the clock advances; a single fast tap can occur
+    // entirely between rendered frames on software GPUs.
+    if(i===2){
+      if(touch){
+        const b=await page.locator('#stick').boundingBox()
+        await page.mouse.move(b.x+b.width*.78,b.y+b.height*.5)
+        await page.mouse.down()
+      }else await page.keyboard.down('d')
+      try{await page.waitForFunction(t=>document.querySelector('#time').innerText!==t,time,{timeout:40000})}
+      finally{if(touch)await page.mouse.up();else await page.keyboard.up('d')}
+    }else await page.waitForFunction(t=>document.querySelector('#time').innerText!==t,time)
     if(!i&&!flat){
       assert(renderedAssets.has('turf.webp') && renderedAssets.has('weave.webp'),'Blender assets must load in soccer gameplay')
     }

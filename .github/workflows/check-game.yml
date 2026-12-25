@@ -48,7 +48,7 @@ jobs:
           mkdir -p "$RUNNER_TEMP/game-shots"
           SHOTS="$RUNNER_TEMP/game-shots" node .github/browser/check.mjs --full
       - name: Archive gameplay screenshots
-        if: steps.changes.outputs.game == 'true' && github.event_name != 'push'
+        if: always() && steps.changes.outputs.game == 'true' && github.event_name != 'push'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: gameplay-screenshots

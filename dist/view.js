@@ -149,7 +149,7 @@ export function createView(el,g,side=0,local=false){
  scene.background=new T.Color('#081425');scene.fog=new T.FogExp2('#101c2d',s===0?.0026:.004)
  scene.add(new T.HemisphereLight(0xc3d9ff,0x454f46,.88))
  let sun=add(scene,new T.DirectionalLight(0xfff5e4,3.05),-12,26,14)
- sun.castShadow=true;sun.shadow.mapSize.set(2048,2048)
+ sun.castShadow=true;sun.shadow.mapSize.set(devicePixelRatio>1.6?1536:2048,devicePixelRatio>1.6?1536:2048)
  Object.assign(sun.shadow.camera,{left:full?-30:-24,right:full?30:24,top:full?25:23,bottom:full?-25:-23,near:.1,far:120});sun.shadow.camera.updateProjectionMatrix()
  sun.shadow.bias=-.00022;sun.shadow.normalBias=.017;sun.shadow.radius=3;scene.add(sun.target)
  add(scene,new T.DirectionalLight(0xb6d7ff,1.58),14,18,-20)
@@ -191,11 +191,12 @@ export function createView(el,g,side=0,local=false){
    }
    edgeMesh.count=j;group.add(metal,edgeMesh,lights)
    const lightBar=new T.MeshBasicMaterial({color:0xcdeeff,toneMapped:false})
+   const banks=new T.InstancedMesh(frame,lightBar,bays)
    for(let q=0;q<bays;q++){
-    const u=-span+(q+.5)*2*span/bays
-    const pos=point(u,roofY-.55,edge-.10)
-    box(group,lightBar,pos.x,pos.y,pos.z,axis?.15:2.1,.24,axis?2.1:.15)
+    const u=-span+(q+.5)*2*span/bays,pos=point(u,roofY-.55,edge-.10)
+    pose.position.copy(pos);pose.rotation.set(0,0,0);pose.scale.set(axis?.15:2.1,.24,axis?2.1:.15);pose.updateMatrix();banks.setMatrixAt(q,pose.matrix)
    }
+   group.add(banks)
    // Continuous illuminated concourse bands and concrete balcony edges.
    for(const t of [1,2]){
     const y=rise*t/3,dist=(axis?mw:mh)+run*t/3
@@ -348,7 +349,7 @@ export function createView(el,g,side=0,local=false){
  const animateFans=terraces(scene,seating,add,mw,mh,full,s)
  const drive=side?-1:1,labels=s===0?['Broadcast','Pitchside','Wide','End line','Tactical','Player close']:['Broadcast','Close','Wide',s===1?'Baseline':'Quarterback']
  let scrimmage=s===2?box(scene,'#1675ff',0,.032,0,.085,.04,W*2):null
- let cx=g.ball.x,cz=g.ball.z,w,h,mode=s&&!local?3:0,zoom=full?.86:s===0?.98:1,previous=performance.now(),bx=cx,bz=cz,by=.16,quality=Math.min(devicePixelRatio,1.6),slow=0
+ let cx=g.ball.x,cz=g.ball.z,w,h,mode=s&&!local?3:0,zoom=full?.86:s===0?.98:1,previous=performance.now(),bx=cx,bz=cz,by=.16,quality=Math.min(devicePixelRatio,1.6),slow=0,limited=false
  return {label:labels[mode],orient(input){
   if(mode!==3)return input
   return {...input,x:-(input.z||0)*drive,z:(input.x||0)*drive}
@@ -358,7 +359,7 @@ export function createView(el,g,side=0,local=false){
  g=state
  let now=performance.now(),dt=Math.max(1/300,Math.min(.075,(now-previous)/1000));previous=now
  if(dt>.035)slow++;else slow=Math.max(0,slow-1)
- if(slow>26&&quality>.9){quality=Math.max(.9,quality-.2);r.setPixelRatio(quality);slow=0}
+ if(slow>26){limited=true;if(quality>.9){quality=Math.max(.9,quality-.2);r.setPixelRatio(quality)}slow=0}
  if(w!==el.clientWidth||h!==el.clientHeight){w=el.clientWidth;h=el.clientHeight;r.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix()}
  let b=g.ball;models.forEach(model=>model.animate(g,dt))
  let owner=g.p[g.o],tx=b.x,tz=b.z,ty=b.y
@@ -414,7 +415,9 @@ export function createView(el,g,side=0,local=false){
  }
  {
   const near=models.map((model,i)=>({i,dist:model.root.position.distanceTo(camera.position)})).sort((a,b)=>a.dist-b.dist)
-  const budget=portrait?4:7,close=new Set(near.filter(a=>a.dist<(mode===1||mode===5?35:27)).slice(0,budget).map(a=>a.i))
+  const tight=s===0&&(mode===1||mode===5),budget=limited?(tight?3:2):portrait?3:tight?6:4
+  const close=new Set(near.filter(a=>a.dist<(tight?35:27)).slice(0,budget).map(a=>a.i))
+  if(tight)close.add(g.a[side])
   for(let i=0;i<models.length;i++){models[i].setDetail(close.has(i));models[i].mesh.castShadow=near.find(a=>a.i===i).dist<73}
  }
  sun.position.set(cx-18,32,cz+15);sun.target.position.set(cx,0,cz)
@@ -469,7 +472,7 @@ function flat(el,g,field,mw,mh){
 function terraces(scene,sections,add,L,W,full=false,sport=0){
  const clock={value:0},roar={value:0},positions=[],normals=[],parts=[],indices=[]
  function oval(x,y,z,w,h,l,material,arm=0){
-  const sphere=new T.SphereGeometry(1,full?4:arm?4:6,full?3:arm?3:4),p=sphere.attributes.position,base=positions.length/3
+  const sphere=new T.SphereGeometry(1,4,3),p=sphere.attributes.position,base=positions.length/3
   for(let j=0;j<p.count;j++){
    let a=p.getX(j),b=p.getY(j),c=p.getZ(j)
    positions.push(x+a*w,y+b*h,z+c*l)
