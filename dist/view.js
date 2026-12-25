@@ -1,5 +1,5 @@
 import * as T from './assets/three.module.min.js'
-import {athlete} from './athlete.js'
+import {athlete} from './athlete.js?v=20261225-floodlit'
 import LOD from './assets/player-lod.js'
 const pi=Math.PI,colors=['#1672ff','#e92347']
 function canvas(w,h){let c=document.createElement('canvas');c.width=w;c.height=h;return c.getContext('2d')}
@@ -410,7 +410,7 @@ export function createView(el,g,side=0,local=false){
  }else if(s===0&&mode===5){
   camera.position.set(cx+dist*.26,1.25+dist*.09,cz+dist*.97);camera.lookAt(cx,.99,cz)
  }else{
-  camera.position.set(cx,dist*Math.sin(tilt)+.74,cz+dist*Math.cos(tilt));camera.lookAt(cx,.73,cz)
+  camera.position.set(cx,dist*Math.sin(tilt)+.74,cz+dist*Math.cos(tilt));camera.lookAt(cx,s===0&&mode===0?1.75:.73,cz)
  }
  {
   const near=models.map((model,i)=>({i,dist:model.root.position.distanceTo(camera.position)})).sort((a,b)=>a.dist-b.dist)

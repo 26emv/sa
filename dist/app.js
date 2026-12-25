@@ -1,6 +1,6 @@
 import {icon} from './icons.js'
 import {sports,counts,match,step} from './engine.js'
-import {createView} from './view.js'
+import {createView} from './view.js?v=20261225-floodlit'
 import {room,validSnapshot} from './rooms.js'
 const $=id=>document.getElementById(id),modal=$('modal'),levels=['Rookie','Pro','All-Star'],settings={time:180,level:1,soccerPlayers:11,sound:true,name:'Guest',history:[],cups:[null,null,null],trophies:[0,0,0]}
 try{Object.assign(settings,JSON.parse(localStorage.proArena||'{}'))}catch{}
