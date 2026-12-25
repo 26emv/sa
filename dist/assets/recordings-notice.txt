@@ -1,5 +1,5 @@
 PRO ARENA recorded match effects
-All four identified recordings are offered by their authors under CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/).
+All seven identified recordings are offered by their authors under CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/).
 Source pages and public preview files reviewed on December 24, 2026.
 GitHub Actions run 51724093876 retrieved and prepared the public previews; no login, commercial-game audio or music was requested.
 The crowd source explicitly describes applause/cheering without music; it is not a recording from a named soccer stadium.
@@ -30,3 +30,25 @@ https://cdn.freesound.org/previews/817/817398_14398276-hq.mp3
 Source SHA-256: f7d1bc009112fb9f3c3123a2e214f8874442bbd988f996d0a4e6b3ff335fc111
 Shipped SHA-256: cb88080353aefc25068779385de09144a8540502649a9e68a96f0e26ee48bf2f
 
+
+Additional recordings, prepared by GitHub Actions run 51726149432.
+Basketball impact and football catch isolated around the recorded transient,
+short fades applied; court shoe squeak re-encoded. CC0 1.0.
+
+bounce.mp3 — DigPro120
+https://freesound.org/people/DigPro120/sounds/859910/
+https://cdn.freesound.org/previews/859/859910_7414526-hq.mp3
+Source SHA-256: 0f09ad05367a28b21dcade38cc192c9ca18e64fcb4db21d6de5e011c5b61d61b
+Shipped SHA-256: 73b8280044c40ca98f146e461f7f57c574bb9765b45579712338893c17ee0389
+
+squeak.mp3 — conradts
+https://freesound.org/people/conradts/sounds/190558/
+https://cdn.freesound.org/previews/190/190558_2457428-hq.mp3
+Source SHA-256: 016146a31856aae0593977fef07d547054f110225173102f9196b353ac8ba9df
+Shipped SHA-256: d649345157eeb03cc7177850e33e4fc3caad8e1e8eb925029da17cb6913e6f7d
+
+catch.mp3 — trevornau22fv
+https://freesound.org/people/trevornau22fv/sounds/94647/
+https://cdn.freesound.org/previews/94/94647_1481393-hq.mp3
+Source SHA-256: 042b49372ace33c955efb8169a9fa06d5a9eb53d32296047a31658e08329a327
+Shipped SHA-256: 8915d295999f013a09ef1abc29112aea81d7d4de6b8795940858c6c7dd2f5f07

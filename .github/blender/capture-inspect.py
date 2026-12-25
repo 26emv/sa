@@ -4,6 +4,7 @@ Only joint positions are extracted; no raw archive is distributed with the game.
 import bpy, sys, pathlib, zipfile, hashlib, json, re, math
 source=pathlib.Path(sys.argv[sys.argv.index('--')+1]); out=pathlib.Path(sys.argv[sys.argv.index('--')+2]);out.mkdir(parents=True,exist_ok=True)
 def digest(data):return hashlib.sha256(data).hexdigest()
+if digest(source.read_bytes())!='1cd26aeac2ee7f20e3c0fe5082e633201bb136a714ae8f684a4f34c4421f4627':raise ValueError('Capture archive changed; review before proceeding')
 with zipfile.ZipFile(source) as z:
     entries=[i for i in z.infolist() if pathlib.PurePosixPath(i.filename).suffix.lower()=='.bvh' and not i.filename.startswith('__MACOSX/')]
     print('BVH_ENTRIES',json.dumps([i.filename for i in entries]),flush=True)

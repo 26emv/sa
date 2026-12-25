@@ -2,7 +2,15 @@
 
 The release target is original game content and permitted redistribution of the listed third-party files. A match against this inventory verifies bytes. It cannot decide ownership, similarity, trademark clearance, consent or whether an image resembles a real person. “Project” is a provenance category for this build. It makes no claim of exclusive copyright in generated images.
 
-Approved inventory SHA-256 `9cca04125896fe3d7816e29671e16daf68be27a27a1ccd35e64c4587fc24c58d`
+Approved inventory SHA-256 `b4726d0c0c37cb1a743443ec14af98e2568f380ffdcb3b55581066c06e8b1e67`
+
+## Captured motion and additional recorded sports audio (2026-12-24)
+
+[Actions run 51726149432](https://github.com/26emv/sa/actions/runs/51726149432) imported the Open Motion Project walk and run trials into Blender. The Ohio State University ACCAD Motion Lab publishes the data under CC BY 3.0. The exact archive and trial hashes, source, attribution, and modifications are documented in [motion-notice.txt](dist/assets/motion-notice.txt). The derived asset contains two 48-frame normalized gait cycles with foot, pelvis, torso and arm parameters. The ranges, cycle duration, repeat and rig contact tests were reviewed. No commercial motion clips or player likenesses are included. Soccer gait only; sport-specific actions remain original procedural animation.
+
+The same run prepared the three additional CC0 recordings: DigPro120 basketball bounce, conradts court shoe squeak, and trevornau22fv football catch. The exact sources, original and edited digests, format, duration and levels were checked; event timing is tested, but no independent audio-engineer audition is claimed. The previous four samples are retained. All recordings and the motion data are bundled locally. Device speech still supplies the announcer.
+
+The newly modeled stadium canopy and 32-panel soccer ball are original geometry, with no copied stadium, sponsor or commercial ball graphics.
 
 ## Stadium realism and recorded match audio (2026-12-24)
 

@@ -140,7 +140,7 @@ export function createView(el,g,side=0,local=false){
  let shadePlane=add(scene,new T.Mesh(ground.geometry,new T.ShadowMaterial({opacity:.41,color:0x041429,transparent:true,depthWrite:false})),0,.006,0)
  shadePlane.rotation.x=-pi/2;shadePlane.receiveShadow=true;shadePlane.visible=s!==0
  r.shadowMap.enabled=true;r.shadowMap.type=T.PCFSoftShadowMap
- scene.background=new T.Color('#0b1526');scene.fog=new T.FogExp2(s===0?'#51657b':'#0a1730',s===0?.0038:.006)
+ scene.background=new T.Color(s===0?'#88a2ba':'#0b1526');scene.fog=new T.FogExp2(s===0?'#51657b':'#0a1730',s===0?.0038:.006)
  scene.add(new T.HemisphereLight(0xdcecff,0x9da78a,s===0?1.36:1.38))
  let sun=add(scene,new T.DirectionalLight(0xfff2d8,s===0?2.40:2.5),-12,15,8)
  sun.castShadow=true;sun.shadow.mapSize.set(2048,2048)
@@ -154,7 +154,38 @@ export function createView(el,g,side=0,local=false){
  standImage.onload=()=>{stands.needsUpdate=true}
  if(s!==0)standImage.src='assets/'+(s===1?'indoor':'outdoor')+'.webp'
  const fanMaterial=new T.MeshBasicMaterial({map:s===0?null:stands,color:s===0?0x101927:s===1?0xe0e6fc:0xf1f0f4})
- const fixtures=[],clocks=[],seating=[]
+ const fixtures=[],clocks=[],seating=[],canopies=[]
+ // Independent daylight stadium shell. A low-profile cantilever roof covers only the stands;
+ // repeated steel bays, fascia, lights and columns are instanced rather than separate draw calls.
+ if(s===0){
+  const frame=new T.BoxGeometry(1,1,1),steel=new T.MeshStandardMaterial({color:0x798a9b,roughness:.6,metalness:.44}),fascia=new T.MeshStandardMaterial({color:0x27384d,roughness:.72}),lamp=new T.MeshBasicMaterial({color:0xfff3d7,toneMapped:false}),roofmat=new T.MeshStandardMaterial({color:0x9ba9b4,roughness:.81,side:T.DoubleSide})
+  const up=new T.Vector3(0,1,0),pose=new T.Object3D()
+  for(let axis of [0,1])for(let d of [-1,1]){
+   const span=(axis?mh:mw)+20.2,edge=(axis?mw:mh)+8.2,back=(axis?mw:mh)+22.8
+   const group=new T.Group();scene.add(group);canopies.push({axis,d,group})
+   const point=(u,y,v)=>new T.Vector3(axis?d*v:u,y,axis?u:d*v),a=point(-span,15.9,edge),b=point(span,15.9,edge),c=point(span,18.2,back),e=point(-span,18.2,back)
+   const panel=new T.BufferGeometry();panel.setAttribute('position',new T.Float32BufferAttribute([...a.toArray(),...b.toArray(),...c.toArray(),...a.toArray(),...c.toArray(),...e.toArray()],3));panel.computeVertexNormals();group.add(new T.Mesh(panel,roofmat))
+   const bays=Math.ceil(span*2/6.7),metal=new T.InstancedMesh(frame,steel,bays*5+1),edgeMesh=new T.InstancedMesh(frame,fascia,bays+1),lights=new T.InstancedMesh(frame,lamp,bays*3)
+   let m=0,j=0,k=0
+   function beam(mesh,n,p,q,width,depth=width){
+    const delta=q.clone().sub(p);pose.position.copy(p).add(q).multiplyScalar(.5);pose.quaternion.setFromUnitVectors(up,delta.clone().normalize());pose.scale.set(width,delta.length(),depth);pose.updateMatrix();mesh.setMatrixAt(n,pose.matrix)
+   }
+   beam(metal,m++,a,b,.36,.32)
+   for(let bay=0;bay<bays;bay++){
+    const u=-span+(bay+.5)*2*span/bays,front=point(u,15.85,edge),rear=point(u,18.05,back),lower=point(u,14.1,back)
+    beam(metal,m++,front,rear,.19,.20);beam(metal,m++,rear,lower,.18,.19)
+    beam(metal,m++,front,lower,.14,.14);beam(metal,m++,lower,point(u,12.8,back),.26,.24)
+    beam(metal,m++,point(u-.23,15.44,edge+.18),point(u+.23,15.44,edge+.18),.28,.25)
+    const left=-span+bay*2*span/bays,right=-span+(bay+1)*2*span/bays
+    beam(edgeMesh,j++,point(left,15.78,edge),point(right,15.78,edge),.46,.30)
+    for(let q=-1;q<=1;q++)beam(lights,k++,point(u+q*.36-.14,15.48,edge-.15),point(u+q*.36+.14,15.48,edge-.15),.15,.16)
+   }
+   edgeMesh.count=j;group.add(metal,edgeMesh,lights)
+   // Concourse behind pitch boards: continuous dark paving under the real seats.
+   box(group,'#586677',axis?d*(edge-5.1):0,-.055,axis?0:d*(edge-5.1),axis?6.5:span*2,.10,axis?span*2:6.5)
+  }
+ }
+
  for(let d of [-1,1]){
  const panels=full?9:3
  for(let j=0;j<panels;j++)box(scene,board,(j+.5-panels/2)*2*mw/panels,.48,d*mh,2*mw/panels-.04,.96,.18)
@@ -224,14 +255,50 @@ export function createView(el,g,side=0,local=false){
  for(let model of models){let plane=add(model.root,new T.Mesh(new T.PlaneGeometry(1.15,1.48),ao),0,.013,0);plane.rotation.x=-pi/2}
  let ball=orb(scene,s===1?'#ed6e18':s===2?'#8f4124':'white',0,0,0,s===2?.31:.215,.21,.21),shadow=orb(scene,shadowMat,0,.03,0,.26,.018,.22)
  if(s===0){
-  let panel=canvas(512,256);panel.fillStyle='#fefbf5';panel.fillRect(0,0,512,256)
-  for(let row=0;row<5;row++)for(let col=-1;col<7;col++){
-   let x=col*102.4+(row%2)*51.2,y=row*64
-   panel.beginPath()
-   for(let j=0;j<5;j++)panel.lineTo(x+22*Math.sin(j*2*pi/5),y+20*Math.cos(j*2*pi/5))
-   panel.closePath();panel.fillStyle='#152234';panel.fill()
+  // A stitched, generic 32-panel football. Use the mathematical truncated
+  // icosahedron rather than painted repeating polygons. A recessed seam shell
+  // and rounded panel surfaces remain readable under close-player lighting.
+  ball.geometry=new T.SphereGeometry(.988,32,22)
+  ball.material=new T.MeshStandardMaterial({color:0x18212b,roughness:.72})
+  const ico=new T.IcosahedronGeometry(1,0),raw=ico.attributes.position,points=[],lookup=new Map(),tri=[]
+  for(let n=0;n<raw.count;n++){
+   const v=new T.Vector3(raw.getX(n),raw.getY(n),raw.getZ(n)),key=v.toArray().map(x=>Math.round(x*1e5)).join(',')
+   if(!lookup.has(key)){lookup.set(key,points.length);points.push(v)}
+   tri.push(lookup.get(key))
   }
-  ball.geometry=new T.SphereGeometry(1,32,22);ball.material=new T.MeshStandardMaterial({map:tex(panel.canvas),roughness:.66})
+  const neighbours=points.map(()=>new Set()),panels=[]
+  const cut=(a,b)=>points[a].clone().lerp(points[b],1/3).normalize()
+  for(let n=0;n<tri.length;n+=3){
+   const [a,b,c]=tri.slice(n,n+3)
+   for(const [x,y] of [[a,b],[b,c],[c,a]]){neighbours[x].add(y);neighbours[y].add(x)}
+   panels.push({verts:[cut(a,b),cut(b,a),cut(b,c),cut(c,b),cut(c,a),cut(a,c)],white:true})
+  }
+  for(let a=0;a<points.length;a++){
+   const axis=points[a].clone().normalize(),u=axis.clone().cross(Math.abs(axis.y)<.8?new T.Vector3(0,1,0):new T.Vector3(1,0,0)).normalize(),v=axis.clone().cross(u)
+   const ordered=[...neighbours[a]].map(b=>cut(a,b)).sort((p,q)=>Math.atan2(p.dot(v),p.dot(u))-Math.atan2(q.dot(v),q.dot(u)))
+   panels.push({verts:ordered,white:false})
+  }
+  const vertices=[],normals=[],colors=[],white=new T.Color('#f3f1e5'),dark=new T.Color('#203145')
+  function push(pos,color){vertices.push(pos.x,pos.y,pos.z);normals.push(pos.x,pos.y,pos.z);colors.push(color.r,color.g,color.b)}
+  for(const panel of panels){
+   const center=panel.verts.reduce((a,b)=>a.add(b),new T.Vector3()).normalize(),col=panel.white?white:dark,edge=panel.verts.map(v=>v.clone().lerp(center,.014).normalize())
+   for(let n=0;n<edge.length;n++){
+    const a=edge[n],b=edge[(n+1)%edge.length]
+    // Subdivide each sector into spherical triangles, with a fine physical seam.
+    const divisions=5,at=(i,j)=>center.clone().multiplyScalar(1-(i+j)/divisions).addScaledVector(a,i/divisions).addScaledVector(b,j/divisions).normalize()
+    const face=(p,q,r)=>{if(q.clone().sub(p).cross(r.clone().sub(p)).dot(center)<0)[q,r]=[r,q];push(p,col);push(q,col);push(r,col)}
+    for(let i=0;i<divisions;i++)for(let j=0;j<divisions-i;j++){
+     face(at(i,j),at(i+1,j),at(i,j+1))
+     if(i+j<divisions-1)face(at(i+1,j),at(i+1,j+1),at(i,j+1))
+    }
+   }
+  }
+  ico.dispose();const geometry=new T.BufferGeometry()
+  geometry.setAttribute('position',new T.Float32BufferAttribute(vertices,3))
+  geometry.setAttribute('normal',new T.Float32BufferAttribute(normals,3))
+  geometry.setAttribute('color',new T.Float32BufferAttribute(colors,3))
+  const shell=new T.Mesh(geometry,new T.MeshStandardMaterial({vertexColors:true,roughness:.54,metalness:0}));ball.add(shell)
+
  }
  if(s===2){
   for(let dir of [-1,1]){let stripe=add(ball,new T.Mesh(new T.TorusGeometry(.786,.052,6,20),mat('#fff7dd')),dir*.625,0,0);stripe.rotation.y=pi/2}
@@ -247,7 +314,9 @@ export function createView(el,g,side=0,local=false){
  return {label:labels[mode],orient(input){
   if(mode!==3)return input
   return {...input,x:-(input.z||0)*drive,z:(input.x||0)*drive}
- },camera(){mode=(mode+1)%labels.length;return labels[mode]},draw(state){
+ },camera(){mode=(mode+1)%labels.length
+  if(s===0&&mode===5){zoom=full?.17:.31;const p=g.p[g.a[side]];if(p){cx=p.x;cz=p.z}}
+  return labels[mode]},draw(state){
  g=state
  let now=performance.now(),dt=Math.max(1/300,Math.min(.075,(now-previous)/1000));previous=now
  if(dt>.035)slow++;else slow=Math.max(0,slow-1)
@@ -284,12 +353,13 @@ export function createView(el,g,side=0,local=false){
   }
  }
  let portrait=w/h<1,pan=1-Math.exp(-(g.flight?10:6.8)*dt),wide=mode===2
- zoom+=((full?[1.28,.48,1.88,1.1,2.15,.22]:[s===0?1.26:1,.73,1.64,1,1.72,.36])[mode]-zoom)*(1-Math.exp(-5*dt))
+ zoom+=((full?[1.28,.48,1.88,1.1,2.15,.17]:[s===0?1.26:1,.73,1.64,1,1.72,.31])[mode]-zoom)*(1-Math.exp(-5*dt))
  let dist=(full?34:s===1?14:s===2?21:18)*zoom*(portrait?(s===0&&mode===0?1.46:1.35):1)
  let lookX=bx+(owner?.vx||0)*.15,lookZ=bz+(owner?.vz||0)*.12
+ if(s===0&&mode===5){const focus=g.p[g.a[side]];if(focus){lookX=focus.x+focus.vx*.12;lookZ=focus.z+focus.vz*.12}}
  if(mode===3&&s===1&&g.team===side)lookX+=drive*Math.min(1.75,(L-drive*bx)*.11)
  const limit=Math.max(L*.35,L-dist*.19*Math.min(w/h,2))
- cx+=((mode===3?lookX:Math.max(-limit,Math.min(limit,lookX)))-cx)*pan;cz+=(lookZ*(wide?.64:mode===3&&!portrait?.66:.86)-cz)*pan
+ cx+=((mode===3||mode===5?lookX:Math.max(-limit,Math.min(limit,lookX)))-cx)*pan;cz+=(lookZ*(mode===5?1:wide?.64:mode===3&&!portrait?.66:.86)-cz)*pan
  let tilt=.51+.12*zoom+Math.max(0,zoom-1)*.17
  if(!s&&mode===4)tilt=1.29
  if(!s&&mode===1)tilt=.24
@@ -299,6 +369,8 @@ export function createView(el,g,side=0,local=false){
   let advance=away?-.8:hoops?Math.min(5.55,(L-drive*cx)*.38):full?6.5:3.7
   camera.position.set(cx-drive*back,height,cz)
   camera.lookAt(cx+drive*advance,hoops?1.2:.76,cz)
+ }else if(s===0&&mode===5){
+  camera.position.set(cx+dist*.24,1.65+dist*.11,cz+dist*.97);camera.lookAt(cx,.92,cz)
  }else{
   camera.position.set(cx,dist*Math.sin(tilt)+.74,cz+dist*Math.cos(tilt));camera.lookAt(cx,.73,cz)
  }
@@ -316,6 +388,7 @@ export function createView(el,g,side=0,local=false){
   if(section.structure)section.structure.visible=!hide
   section.tread.visible=section.wall.visible=!hide
  }
+ for(let {axis,d,group} of canopies)group.visible=!(axis?camera.position.x*d>mw-1:camera.position.z*d>mh-1)
  r.render(scene,camera)
  },dispose(){models.forEach(m=>m.disposeDetail());sun.shadow.dispose();materialTextures.forEach(t=>t.dispose());scene.traverse(o=>{o.skeleton?.dispose();o.geometry?.dispose();o.material?.map?.dispose();o.material?.dispose();if(o.isInstancedMesh)o.dispose()});r.dispose();web.remove()}}
 }

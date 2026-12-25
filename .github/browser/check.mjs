@@ -69,7 +69,7 @@ async function play(touch,flat){
     const canvas=page.locator('#arena canvas')
     assert(await canvas.evaluate((el,flat)=>!!el.getContext(flat?'2d':'webgl2'),flat))
     const before=await page.locator('#camera').innerText()
-    if(!i)await page.waitForFunction(()=>window.decodedClips>=4)
+    await page.waitForFunction(n=>window.decodedClips>=n,[4,6,7][i])
     if(!i&&!flat){
       assert(await page.evaluate(()=>['player-body.js','player-lod.js'].every(name=>performance.getEntriesByType('resource').some(r=>r.name.endsWith('/assets/'+name)))),'Reviewed full and distance meshes must load locally')
       if(process.env.SHOTS)await page.screenshot({path:process.env.SHOTS+'/Soccer-broadcast'+(touch?'-touch':'')+'.jpg'})

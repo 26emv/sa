@@ -6,6 +6,12 @@
       "source": "fontsource-anton-5.3.1.tgz",
       "upstream": "package/files/anton-latin-400-normal.woff2"
     },
+    "bounce.mp3": {
+      "license": "CC0-1.0",
+      "sha256": "73b8280044c40ca98f146e461f7f57c574bb9765b45579712338893c17ee0389",
+      "source": "https://freesound.org/people/DigPro120/sounds/859910/",
+      "input_sha256": "0f09ad05367a28b21dcade38cc192c9ca18e64fcb4db21d6de5e011c5b61d61b"
+    },
     "card0.webp": {
       "license": "project",
       "sha256": "096093c172be9cbff857652de65397905af8da9c41cf825addba01e7d462a68f",
@@ -20,6 +26,12 @@
       "license": "project",
       "sha256": "08467bf7ec934ad2d3ac7d9f6d299911b3bd851b6a834a37e361f667e45089e3",
       "source": "Cropped for this game from hero2.webp, generated fictional artwork"
+    },
+    "catch.mp3": {
+      "license": "CC0-1.0",
+      "sha256": "8915d295999f013a09ef1abc29112aea81d7d4de6b8795940858c6c7dd2f5f07",
+      "source": "https://freesound.org/people/trevornau22fv/sounds/94647/",
+      "input_sha256": "042b49372ace33c955efb8169a9fa06d5a9eb53d32296047a31658e08329a327"
     },
     "crowd.mp3": {
       "license": "CC0-1.0",
@@ -88,6 +100,12 @@
       "source": "https://freesound.org/people/musita182/sounds/261267/",
       "input_sha256": "a3528faad72f837bf06a9bc2f52a5a38d0df2fcf6346c2af2f198bd1069a725c"
     },
+    "motion-notice.txt": {
+      "license": "CC-BY-3.0",
+      "sha256": "f2fb85ca02268f8bdae9912032863005119c3a7df63dc0b7666d294d07f40e2f",
+      "source": "https://accad.osu.edu/sites/accad.osu.edu/files/Male1_bvh.zip",
+      "input_sha256": "1cd26aeac2ee7f20e3c0fe5082e633201bb136a714ae8f684a4f34c4421f4627"
+    },
     "outdoor.webp": {
       "license": "project",
       "sha256": "92875cc4b1d5304d730b57e94629eb35fe3d6a70b080b4a9e3ca448c1b81f806",
@@ -126,9 +144,15 @@
       "sha256": "d228000bf1ae2fa21cc400f3f3a0fc12fbd59eee601eaf3aaefee0d4452e70e1",
       "source": "MakeHuman base mesh a8bc2d54ff0ac92e78ff71431b1023eda42bf482"
     },
+    "player-motion.js": {
+      "license": "CC-BY-3.0",
+      "sha256": "7cc21bfff25ca83b708da18c01932fc2eff1868673b6a96083bd93a5e6a8aecf",
+      "source": "https://accad.osu.edu/sites/accad.osu.edu/files/Male1_bvh.zip",
+      "input_sha256": "1cd26aeac2ee7f20e3c0fe5082e633201bb136a714ae8f684a4f34c4421f4627"
+    },
     "recordings-notice.txt": {
       "license": "CC0-1.0",
-      "sha256": "518d3d0637b76d63f6ffa37ab0069aba03a79bdaf94a32315226d497794c1c36",
+      "sha256": "34bbe2b35c5cb98b99753466cd620fc7c145aef09c4303129dfa2b620d03cd2a",
       "source": "Recorded effects license and preparation notice"
     },
     "sdp-3.2.0.tgz.LICENSE.txt": {
@@ -136,6 +160,12 @@
       "sha256": "798e82590af6a84bfbde3d6bb0fb9162c519edf16122404fea00acefdc55cbd9",
       "source": "sdp-3.2.0.tgz",
       "upstream": "package/LICENSE"
+    },
+    "squeak.mp3": {
+      "license": "CC0-1.0",
+      "sha256": "d649345157eeb03cc7177850e33e4fc3caad8e1e8eb925029da17cb6913e6f7d",
+      "source": "https://freesound.org/people/conradts/sounds/190558/",
+      "input_sha256": "016146a31856aae0593977fef07d547054f110225173102f9196b353ac8ba9df"
     },
     "steps.mp3": {
       "license": "CC0-1.0",
