@@ -1,0 +1,32 @@
+PRO ARENA recorded match effects
+All four identified recordings are offered by their authors under CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/).
+Source pages and public preview files reviewed on December 24, 2026.
+GitHub Actions run 51724093876 retrieved and prepared the public previews; no login, commercial-game audio or music was requested.
+The crowd source explicitly describes applause/cheering without music; it is not a recording from a named soccer stadium.
+FFmpeg re-encoded clips to 32 kHz MP3 and removed metadata; crowd was excerpted from 20 to 44 seconds with edge fades.
+The announcer remains browser speech synthesis, not a human recording.
+
+crowd.mp3 — Bansemer
+https://freesound.org/people/Bansemer/sounds/160493/
+https://cdn.freesound.org/previews/160/160493_341440-hq.mp3
+Source SHA-256: 0c5028d21ec5f4aced402795c40ac99ec003794c79ced3255d97157ec44ad18a
+Shipped SHA-256: bea51dd549072abed758f04baa60775d6c52a6c6a5474834c6252c6062e2906d
+
+kick.mp3 — musita182
+https://freesound.org/people/musita182/sounds/261267/
+https://cdn.freesound.org/previews/261/261267_2399519-hq.mp3
+Source SHA-256: a3528faad72f837bf06a9bc2f52a5a38d0df2fcf6346c2af2f198bd1069a725c
+Shipped SHA-256: aaf63caf302d75fb5fd3911f63c1f41ec4d83e72c15a8ad777206a9c7af37e46
+
+steps.mp3 — saangosu
+https://freesound.org/people/saangosu/sounds/781080/
+https://cdn.freesound.org/previews/781/781080_13216015-hq.mp3
+Source SHA-256: ef65eb643c51c7817d2a83c9d181f37930dc11d536b9686bc5c08ffc2744ae42
+Shipped SHA-256: 09355ad6fd80b3cd408ba94ab0ed3cb68216caacec9a7dd46f04ace34be8854a
+
+whistle.mp3 — Chaos-Kid
+https://freesound.org/people/Chaos-Kid/sounds/817398/
+https://cdn.freesound.org/previews/817/817398_14398276-hq.mp3
+Source SHA-256: f7d1bc009112fb9f3c3123a2e214f8874442bbd988f996d0a4e6b3ff335fc111
+Shipped SHA-256: cb88080353aefc25068779385de09144a8540502649a9e68a96f0e26ee48bf2f
+

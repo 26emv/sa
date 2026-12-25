@@ -21,6 +21,12 @@
       "sha256": "08467bf7ec934ad2d3ac7d9f6d299911b3bd851b6a834a37e361f667e45089e3",
       "source": "Cropped for this game from hero2.webp, generated fictional artwork"
     },
+    "crowd.mp3": {
+      "license": "CC0-1.0",
+      "sha256": "bea51dd549072abed758f04baa60775d6c52a6c6a5474834c6252c6062e2906d",
+      "source": "https://freesound.org/people/Bansemer/sounds/160493/",
+      "input_sha256": "0c5028d21ec5f4aced402795c40ac99ec003794c79ced3255d97157ec44ad18a"
+    },
     "earcut-3.0.1.tgz.LICENSE.txt": {
       "license": "ISC",
       "sha256": "324139c19d87af03fda38afea1590e00ca354c4159bdb2ae9e9cec070cfa46a8",
@@ -76,6 +82,12 @@
       "source": "fontsource-variable-inter-5.3.2.tgz",
       "upstream": "package/files/inter-latin-wght-normal.woff2"
     },
+    "kick.mp3": {
+      "license": "CC0-1.0",
+      "sha256": "aaf63caf302d75fb5fd3911f63c1f41ec4d83e72c15a8ad777206a9c7af37e46",
+      "source": "https://freesound.org/people/musita182/sounds/261267/",
+      "input_sha256": "a3528faad72f837bf06a9bc2f52a5a38d0df2fcf6346c2af2f198bd1069a725c"
+    },
     "outdoor.webp": {
       "license": "project",
       "sha256": "92875cc4b1d5304d730b57e94629eb35fe3d6a70b080b4a9e3ca448c1b81f806",
@@ -114,11 +126,22 @@
       "sha256": "d228000bf1ae2fa21cc400f3f3a0fc12fbd59eee601eaf3aaefee0d4452e70e1",
       "source": "MakeHuman base mesh a8bc2d54ff0ac92e78ff71431b1023eda42bf482"
     },
+    "recordings-notice.txt": {
+      "license": "CC0-1.0",
+      "sha256": "518d3d0637b76d63f6ffa37ab0069aba03a79bdaf94a32315226d497794c1c36",
+      "source": "Recorded effects license and preparation notice"
+    },
     "sdp-3.2.0.tgz.LICENSE.txt": {
       "license": "MIT",
       "sha256": "798e82590af6a84bfbde3d6bb0fb9162c519edf16122404fea00acefdc55cbd9",
       "source": "sdp-3.2.0.tgz",
       "upstream": "package/LICENSE"
+    },
+    "steps.mp3": {
+      "license": "CC0-1.0",
+      "sha256": "09355ad6fd80b3cd408ba94ab0ed3cb68216caacec9a7dd46f04ace34be8854a",
+      "source": "https://freesound.org/people/saangosu/sounds/781080/",
+      "input_sha256": "ef65eb643c51c7817d2a83c9d181f37930dc11d536b9686bc5c08ffc2744ae42"
     },
     "team0.webp": {
       "license": "project",
@@ -155,8 +178,8 @@
     },
     "turf.webp": {
       "license": "project",
-      "sha256": "811aa356a56f08ed72e7c9c3ede2113a9fd18ed011d056bfde1c055e9fd2f1a0",
-      "source": "Original Blender Cycles material rendered on GitHub Actions from .github/blender/render.py; run 51677661277"
+      "sha256": "a0ec1ef52d55447c7a37da33dc6e58d2fef557ef8a401858e8edaff02d97d9ea",
+      "source": "Original periodic turf, Blender Actions run 51724093876, recipe .github/blender/turf.py"
     },
     "weave.webp": {
       "license": "project",
@@ -168,6 +191,12 @@
       "sha256": "00a46c6cfc219593b97586398b477e188391556e70487225d3ff9d60ccda6dce",
       "source": "webrtc-adapter-9.0.1.tgz",
       "upstream": "package/LICENSE.md"
+    },
+    "whistle.mp3": {
+      "license": "CC0-1.0",
+      "sha256": "cb88080353aefc25068779385de09144a8540502649a9e68a96f0e26ee48bf2f",
+      "source": "https://freesound.org/people/Chaos-Kid/sounds/817398/",
+      "input_sha256": "f7d1bc009112fb9f3c3123a2e214f8874442bbd988f996d0a4e6b3ff335fc111"
     }
   },
   "packages": {

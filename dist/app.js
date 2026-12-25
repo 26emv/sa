@@ -90,8 +90,8 @@ function connect(code,host){
 function disconnect(msg){if(running)cleanup();exitRoom();open('Room closed','<p>'+msg+'</p>',[['Play with friends',friends],['Back to lobby',close]])}
 if(/^#room=[A-Z0-9]{6}$/.test(location.hash)){friends();$('join').value=location.hash.slice(6);history.replaceState(null,'',location.pathname)}
 function start(initial){
- modal.close();beep(635);$('home').hidden=true;$('game').hidden=false
- g=initial||match(sport,settings.time,mode==='cup'?settings.cups[sport].round:settings.level,settings.soccerPlayers);if(!sport&&settings.sound&&audio){audio.resume().catch(()=>{});stadium=stadiumAudio(audio,g)};view=createView($('arena'),g,side,mode==='local')
+ modal.close();if(settings.sound&&window.AudioContext){try{audio??=new AudioContext();audio.resume().catch(()=>{})}catch{}}$('home').hidden=true;$('game').hidden=false
+ g=initial||match(sport,settings.time,mode==='cup'?settings.cups[sport].round:settings.level,settings.soccerPlayers);if(settings.sound&&audio){stadium=stadiumAudio(audio,g)};view=createView($('arena'),g,side,mode==='local')
  $('game').dataset.sport=sport;$('radar').hidden=sport!==0
  $('camera').hidden=!view.camera;$('camera').textContent=view.label||'Broadcast'
  running=true;paused=false;events=0;last=lastSync=lastHeard=performance.now();acc=0;keys={};pad={}
@@ -104,7 +104,7 @@ function cleanup(){
 function leave(){send?.({quit:true});cleanup();exitRoom();modal.close()}
 function finish(){
  let a=g.score[side],b=g.score[1-side],solo=mode==='solo'||mode==='cup',local=mode==='local',tournament=mode==='cup'
- settings.history.unshift({s:sport,a,b,solo});save();cleanup();exitRoom();beep(860)
+ settings.history.unshift({s:sport,a,b,solo});save();stadium?.finalWhistle();cleanup();exitRoom()
  if(tournament){
  let c=settings.cups[sport],round=c.round,won=a>b&&round===2
  if(a>b){c.results.push(a+' – '+b);c.round++}
@@ -171,7 +171,7 @@ function loop(now){
  if(mode!=='guest'){acc+=delta;while(acc>=1/60){step(g,both,1/60);acc-=1/60}}
  if(send&&(now-lastSync>=(mode==='host'&&sport===0&&g.n===11?50:32)||g.time<=0)){send(mode==='guest'?{input:own}:{state:g});lastSync=now}
  if(g.time<=0){finish();return}
- if(stadium)stadium.update(g);else if(events!==g.events){events=g.events;beep(g.wait>0?750:185)}
+ if(stadium)stadium.update(g)
  view.draw(g);if(sport===0)radar()
  let secs=Math.ceil(g.time),att=g.team===side,p=g.p[g.a[side]],act=att?actions[sport]:sport===2?'Tackle':'Steal',sub=att?'Pass':'Switch'
  hud('homeScore','BLU  '+g.score[0]);hud('awayScore',g.score[1]+'  '+(mode==='cup'?rivals[g.level].toUpperCase():'RED'));hud('time',Math.floor(secs/60)+':'+String(secs%60).padStart(2,'0'))
@@ -183,55 +183,68 @@ function loop(now){
 }
 
 let stadium
+// Match sound uses reviewed local recordings. Missing files remain silent rather
+// than falling back to artificial crowd noise. Browser speech is optional and
+// distinctly not a recording of a human announcer.
+const recordedBuffers=new Map()
 function stadiumAudio(ctx,game){
- const bus=ctx.createGain(),noise=ctx.createBuffer(1,ctx.sampleRate*3,ctx.sampleRate)
- bus.connect(ctx.destination);bus.gain.value=.68
- const samples=noise.getChannelData(0)
- for(let i=0;i<samples.length;i++)samples[i]=Math.random()*2-1
- const crowd=ctx.createGain(),loops=[]
- crowd.connect(bus);crowd.gain.value=.12
- for(const hz of [390,730,1180,2040]){
-  const src=ctx.createBufferSource(),filter=ctx.createBiquadFilter()
-  src.buffer=noise;src.loop=true;src.playbackRate.value=.75+Math.random()*.5
-  filter.type='bandpass';filter.frequency.value=hz;filter.Q.value=3
-  src.connect(filter).connect(crowd);src.start(0,Math.random()*2);loops.push(src)
+ const bus=ctx.createGain(),crowd=ctx.createGain(),grass=ctx.createGain()
+ bus.connect(ctx.destination);bus.gain.value=.77
+ crowd.connect(bus);crowd.gain.value=.085
+ grass.connect(bus);grass.gain.value=0
+ const initialTime=game.time
+ let active=true,paused=false,loops=[],effects=new Set(),buffers={},last=game.events,time=game.time,score=game.score[0]+game.score[1],next=8,team=game.team
+ function load(name){
+  if(!recordedBuffers.has(name)){
+   const promise=fetch('assets/'+name+'.mp3').then(r=>{if(!r.ok)throw Error('Audio unavailable');return r.arrayBuffer()}).then(b=>ctx.decodeAudioData(b)).catch(()=>{recordedBuffers.delete(name);return null})
+   recordedBuffers.set(name,promise)
+  }
+  return recordedBuffers.get(name).then(buffer=>{if(buffer)buffers[name]=buffer;return buffer})
  }
- function kick(power){
-  const t=ctx.currentTime,o=ctx.createOscillator(),thump=ctx.createGain()
-  o.frequency.setValueAtTime(165,t);o.frequency.exponentialRampToValueAtTime(48,t+.11)
-  thump.gain.setValueAtTime(power,t);thump.gain.exponentialRampToValueAtTime(.001,t+.14)
-  o.connect(thump).connect(bus);o.start(t);o.stop(t+.15)
-  const air=ctx.createBufferSource(),gain=ctx.createGain(),f=ctx.createBiquadFilter()
-  air.buffer=noise;f.frequency.value=1800
-  gain.gain.setValueAtTime(power,t);gain.gain.exponentialRampToValueAtTime(.001,t+.09)
-  air.connect(f).connect(gain).connect(bus);air.start(t);air.stop(t+.1)
+ function loop(name,destination){
+  return load(name).then(buffer=>{
+   if(!buffer||!active)return
+   const src=ctx.createBufferSource();src.buffer=buffer;src.loop=true
+   src.connect(destination);src.start();loops.push(src)
+  })
  }
+ function play(name,volume=1,rate=1,out=bus){
+  if(!active||paused||!buffers[name])return
+  const src=ctx.createBufferSource(),amp=ctx.createGain()
+  src.buffer=buffers[name];src.playbackRate.value=rate;amp.gain.value=volume
+  src.connect(amp).connect(out);effects.add(src)
+  src.onended=()=>{effects.delete(src);src.disconnect();amp.disconnect()};src.start()
+ }
+ loop('crowd',crowd)
+ if(game.s===0){loop('steps',grass);load('kick')}
+ load('whistle').then(()=>{if(active&&time>initialTime-4)play('whistle',.27)})
  const voice=window.speechSynthesis
  function call(words,pa=false){
-  if(!voice||!settings.sound)return
+  if(!voice||!settings.sound||paused||!active)return
   voice.cancel()
   const line=new SpeechSynthesisUtterance(words)
   line.lang='en-US';line.rate=pa?.93:1.08;line.pitch=pa?.85:1.03
   voice.speak(line)
  }
- let last=game.events,time=game.time,score=game.score[0]+game.score[1],next=8,team=game.team
- call('Welcome to Pro Arena. We are under way!')
+ if(game.s===0)call('Welcome to Pro Arena. We are under way!')
  return {
   update(state){
-   const t=ctx.currentTime,total=state.score[0]+state.score[1]
+   const t=ctx.currentTime,total=state.score[0]+state.score[1],p=state.p[state.o]||state.p[state.a[0]]
+   const speed=p?Math.hypot(p.vx,p.vz):0
+   if(state.s===0)grass.gain.setTargetAtTime(paused||state.wait>0?0:Math.min(.42,speed*.048),t,.16)
    if(total>score){
-    crowd.gain.cancelScheduledValues(t);crowd.gain.setTargetAtTime(.76,t,.09);crowd.gain.setTargetAtTime(.12,t+1.7,.86)
-    call('Goal! '+(state.team?'Blue':'Red')+' score! '+state.score.join(' to '));score=total;next=state.tick+6
-   }else if(last!==state.events&&state.flight){
-    kick(state.flight.points?.68:.4)
+    crowd.gain.cancelScheduledValues(t);crowd.gain.setTargetAtTime(.68,t,.12);crowd.gain.setTargetAtTime(.085,t+2,.90)
+    if(state.s===0)call('Goal! '+(state.team?'Blue':'Red')+' score! '+state.score.join(' to '));score=total;next=state.tick+6
+   }else if(last!==state.events&&state.flight&&state.s===0){
+    play('kick',state.flight.points?1.45:1.02,.94+Math.random()*.12)
     if(state.flight.points&&state.tick>next){call('Goes for goal!');next=state.tick+5}
-   }else if(team!==state.team&&state.tick>next){call(state.team?'Red win it back.':'Blue take possession.');next=state.tick+12}
-   for(const [at,line] of [[120,'Two minutes left to go.'],[60,'One minute remaining.'],[10,'Ten seconds left.']]){
-    if(time>at&&state.time<=at)call(line,true)
-   }
+   }else if(last!==state.events&&state.wait>0){play('whistle',.32)}
+   else if(state.s===0&&team!==state.team&&state.tick>next){call(state.team?'Red win it back.':'Blue take possession.');next=state.tick+12}
+   if(state.s===0)for(const [at,line] of [[120,'Two minutes left to go.'],[60,'One minute remaining.'],[10,'Ten seconds left.']])if(time>at&&state.time<=at)call(line,true)
    last=state.events;team=state.team;time=state.time
   },
-  pause(on){bus.gain.value=on?0:.68;if(on)voice?.cancel()},
-  stop(){for(const src of loops)src.stop();bus.disconnect();voice?.cancel()}
+  pause(on){paused=on;bus.gain.value=on?0:.77;if(on)voice?.cancel()},
+  finalWhistle(){if(buffers.whistle){const src=ctx.createBufferSource(),gain=ctx.createGain();src.buffer=buffers.whistle;gain.gain.value=.21;src.connect(gain).connect(ctx.destination);src.onended=()=>{src.disconnect();gain.disconnect()};src.start()}},
+  stop(){active=false;for(const src of [...loops,...effects])try{src.stop();src.disconnect()}catch{};effects.clear();bus.disconnect();crowd.disconnect();grass.disconnect();voice?.cancel()}
  }
 }

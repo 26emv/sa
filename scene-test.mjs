@@ -34,22 +34,25 @@ for(const angle of ['Pitchside','Wide','End line','Tactical','Player close','Bro
 }
 broadcast.dispose()
 
-// Test game cues independently of whether the runner has an installed English voice.
-const spoken=[],starts=[]
+// Test sampled-audio triggers without networking, a speaker or installed voice.
+const spoken=[],starts=[],loaded=[]
 const gain={value:0,setValueAtTime(){},exponentialRampToValueAtTime(){},cancelScheduledValues(){},setTargetAtTime(){}}
-const node=()=>({gain,Q:{},frequency:gain,playbackRate:{},connect(next){return next},start(){starts.push(1)},stop(){},disconnect(){}})
-const ctx={createGain:node,createBuffer:()=>({getChannelData:()=>new Float32Array(16)}),createBufferSource:node,createBiquadFilter:node,createOscillator:node,currentTime:0}
-const createSound=new Function('window','SpeechSynthesisUtterance','settings',readFileSync('dist/app.js','utf8').split('let stadium\n').at(-1)+';return stadiumAudio')({speechSynthesis:{speak(line){spoken.push(line.text)},cancel(){}}},class {constructor(text){this.text=text}},{sound:true})
+const node=()=>({gain,Q:{},frequency:gain,playbackRate:{},connect(next){return next},start(){starts.push(this.buffer)},stop(){},disconnect(){}})
+const ctx={createGain:node,createBufferSource:node,decodeAudioData:async b=>b,currentTime:0}
+const fakeFetch=async url=>{loaded.push(url);return {ok:true,arrayBuffer:async()=>url}}
+const createSound=new Function('window','SpeechSynthesisUtterance','settings','fetch',readFileSync('dist/app.js','utf8').split('let stadium\n').at(-1)+';return stadiumAudio')({speechSynthesis:{speak(line){spoken.push(line.text)},cancel(){}}},class {constructor(text){this.text=text}},{sound:true},fakeFetch)
 const state=match(0),sound=createSound(ctx,state)
+await new Promise(resolve=>setTimeout(resolve,0))
+assert.equal(loaded.length,4)
+assert(starts.includes('assets/crowd.mp3')&&starts.includes('assets/steps.mp3')&&starts.includes('assets/whistle.mp3'))
 state.time=119.99;sound.update(state);sound.update(state)
 assert.equal(spoken.filter(line=>line.includes('Two minutes')).length,1)
 state.events++;state.flight={points:1};sound.update(state)
-assert.equal(starts.length,6)
+assert.equal(starts.filter(x=>x==='assets/kick.mp3').length,1)
 state.team=1;state.score[0]++;sound.update(state)
 assert(spoken.at(-1).includes('Goal! Blue'))
 sound.stop()
-console.log('Soccer cameras, crowd, kick and commentary triggers passed')
-
+console.log('Soccer cameras, recorded crowd, kick, footsteps, whistle and commentary triggers passed')
 // Animated soccer rig: exercise slow movement, sprint, direction reversal and a kick.
 // Grounded ankles should sometimes remain almost stationary while the root advances.
 const motion=match(0),rig=athlete(new Three.Scene(),motion.p[0],0,0)

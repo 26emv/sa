@@ -119,7 +119,7 @@ export function createView(el,g,side=0,local=false){
     vec3 grass=mix(grassA,grassB,.46+.22*fieldVariation);
     float mask=smoothstep(.015,.078,diffuseColor.g-max(diffuseColor.r,diffuseColor.b));
     float stripe=.63+2.25*clamp(diffuseColor.g,0.,.23);
-    grass*=stripe*(.97+.12*fieldVariation+.035*fineVariation);
+    grass*=3.25*stripe*(.97+.12*fieldVariation+.035*fineVariation);
     // Mowing bands stay broad and the paint breaks up subtly over blades.
     diffuseColor.rgb=mix(diffuseColor.rgb,grass,.82*mask);
     diffuseColor.rgb*=mix(.96+.10*clamp(grass.g*4.,0.,1.),1.,mask);
