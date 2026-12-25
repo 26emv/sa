@@ -333,23 +333,31 @@ export function athlete(scene,p,i,s,weave=null,distanceLOD=false){
   let crouch=set*.24+def*(1-pace*.7)*.093+windup*.082
   let hipY=s===0?.912-crouch*.35+captured[6]*motionWeight-.012*run:.946-crouch+pace*(.014+.032*bounce-.029*run)+.008*sin(clock*3.7)
   const goals=[]
-  if(s===0){
-   const sc=sin(yaw),cc=cos(yaw),strideDuty=.55-.19*gaitBlend
+  {
+   const sc=sin(yaw),cc=cos(yaw),strideDuty=s===0?.55-.19*gaitBlend:.62-.20*gaitBlend
+   // Basketball defenders can face the ball while shuffling sideways; lead the
+   // planted foot along actual travel rather than whichever way the torso faces.
+   const moveX=v>.32?(cc*q.vx-sc*q.vz)/v:0,moveZ=v>.32?(sc*q.vx+cc*q.vz)/v:1
+   const baseWidth=s===0?.112:.125+.066*def*(1-pace)+.045*set
    const local=(x,z)=>({x:(cc*(x-root.position.x)-sc*(z-root.position.z))/mesh.scale.x,z:(sc*(x-root.position.x)+cc*(z-root.position.z))/mesh.scale.z})
    const world=(x,z)=>({x:root.position.x+cc*x*mesh.scale.x+sc*z*mesh.scale.z,z:root.position.z-sc*x*mesh.scale.x+cc*z*mesh.scale.z})
    for(const f of feet){
     const cycle=((phase/tau+(f.side===1?0:.5))%1+1)%1,stance=cycle<strideDuty
-    const neutral=world(f.side*.112,.015)
-    const i=f.side===1?3:0,lead=.25+.08*gaitBlend,foot=world(f.side*.112,lead)
-    if(reset||speed<.32||!f.initialized){f.x=neutral.x;f.z=neutral.z;f.grounded=false;f.initialized=true}
+    const baseX=f.side*baseWidth,baseZ=.015+set*f.side*.095
+    const neutral=world(baseX,baseZ)
+    const i=f.side===1?3:0,lead=.25+.08*gaitBlend
+    const leadX=s===0?baseX:baseX+moveX*lead*.72,leadZ=s===0?lead:baseZ+moveZ*lead
+    const foot=world(leadX,leadZ)
+    if(reset||speed<.32||!f.initialized||jump>.015){f.x=neutral.x;f.z=neutral.z;f.grounded=false;f.initialized=true}
     let target,roll=0
-    if(speed<.32){target={x:f.side*.112,y:.088,z:.015}}
+    if(jump>.015){target={x:baseX,y:.088+jump+.03*sin(PI*release),z:baseZ+.035}}
+    else if(speed<.32||set){target={x:baseX,y:.088,z:baseZ}}
     else if(stance){
      if(!f.grounded){f.x=foot.x;f.z=foot.z}
      f.grounded=true
      const a=local(f.x,f.z)
      // Release a stretched stance gradually instead of allowing hyperextension.
-     const travel=Math.hypot(a.x-f.side*.096,a.z),limit=.39
+     const travel=Math.hypot(a.x-f.side*.096,a.z),limit=s===0?.39:.43
      if(travel>limit){const scale=limit/travel,shift=world(f.side*.096+(a.x-f.side*.096)*scale,a.z*scale);f.x=shift.x;f.z=shift.z}
      const l=local(f.x,f.z);target={x:l.x,y:.088,z:l.z}
      hipY=min(hipY,.088+Math.sqrt(max(.63,.857**2-(l.z*l.z+(l.x-f.side*.096)**2))))
@@ -357,16 +365,18 @@ export function athlete(scene,p,i,s,weave=null,distanceLOD=false){
      f.grounded=false
      const t=clamp((cycle-strideDuty)/(1-strideDuty)),u=t*t*(3-2*t)
      const back=local(f.x,f.z)
-     target={x:mix(clamp(back.x,f.side*.112-.12,f.side*.112+.12),f.side*.112,u),z:mix(clamp(back.z,-.40,.25),lead,u),y:.088+sin(t*PI)*(.115+.13*run)}
-     const seam=sin(t*PI),captureWeight=.75*motionWeight*clamp(seam*2)
-     target.x=mix(target.x,captured[i]+f.side*.045,captureWeight)
-     target.z=mix(target.z,clamp(captured[i+2],-.44,.37),captureWeight)
-     target.y=mix(target.y,.088+clamp(captured[i+1],0,.42),captureWeight)
+     target={x:mix(clamp(back.x,baseX-(s===0?.12:.27),baseX+(s===0?.12:.27)),leadX,u),z:mix(clamp(back.z,-.43,.35),leadZ,u),y:.088+sin(t*PI)*(.115+.13*run)}
+     if(s===0){
+      const seam=sin(t*PI),captureWeight=.75*motionWeight*clamp(seam*2)
+      target.x=mix(target.x,captured[i]+f.side*.045,captureWeight)
+      target.z=mix(target.z,clamp(captured[i+2],-.44,.37),captureWeight)
+      target.y=mix(target.y,.088+clamp(captured[i+1],0,.42),captureWeight)
+     }
      roll=sin(t*PI)*(.18+.22*run)
     }
     // The release event remains immediate for responsive controls. Its first
     // animation frames place the right boot near the moving ball, then follow through.
-    if(f.side===1&&q.kick>0){
+    if(s===0&&f.side===1&&q.kick>0){
      const t=1-clamp(q.kick/.32),hit=1-smoothKick(t)
      target.x=mix(target.x,.12,hit);target.z=mix(target.z,.31+.17*sin(PI*t),hit)
      target.y=mix(target.y,.114+.18*sin(PI*t),hit);roll=mix(roll,-.16-.4*sin(PI*t),hit)
@@ -384,27 +394,13 @@ export function athlete(scene,p,i,s,weave=null,distanceLOD=false){
   inverseHip.copy(bones[hip].quaternion).invert()
   for(let limb of sides){
    const {side,upper,elbow,hand,thigh,knee,ankle}=limb
-   const f=phase+(side===1?0:PI),a=sin(f),lift=max(0,cos(f)),drag=max(0,-sin(f))
-   let z=.021+pace*(.24+.148*run)*a,footY=.088+pace*lift*(.14+.18*run+.13*drag)
-   if(cos(f)<0){
-    // Match ground speed through the planted part of the stride.
-    const groundTravel=angle(f-PI)*(1.65+speed*.256)/tau
-    z=mix(z,clamp(-groundTravel,-.435,.435),pace*clamp((-cos(f)-.1)*1.9))
-   }
-   let len=clamp(Math.hypot(hipY-footY,z),.19,.871)
-   let bend=Math.acos(clamp((len*len-.448**2-.424**2)/(2*.448*.424),-1,1))
-   let thighPitch=-Math.atan2(z,hipY-footY)-Math.atan2(.424*sin(bend),.448+.424*cos(bend))
-   let kick=s===0&&side===1?swing:0
-   thighPitch=mix(thighPitch,-1.23,kick);bend=mix(bend,.14,kick)
-   bones[thigh].rotation.set(thighPitch,0,side*(.078+.14*def*(1-pace)-.052*pace))
-   bones[knee].rotation.x=bend
-   bones[ankle].rotation.x=-thighPitch-bend+lift*pace*(.36+.55*drag)+kick*.32
-   if(s===0)solveLeg(limb,...goals[side===-1?0:1])
+   const f=phase+(side===1?0:PI),a=sin(f),kick=s===0&&side===1?swing:0
+   solveLeg(limb,...goals[side===-1?0:1])
    let pump=a*pace,arm=.06+pump*(.55+.5*run),fore=-.26-pace*(1.08+.22*a)-def*.29
    let spread=.14+.07*pace+def*(1-pace*.6)*.76
    if(football&&side===1){arm=mix(arm,-.36,carry);fore=mix(fore,-1.97,carry)}
    if(football&&side===-1){arm=mix(arm,-1.93,swing);fore=mix(fore,-.48,swing)}
-   if(hoops&&side===1){arm=mix(arm,-.31,carry);fore=mix(fore,-.37-.88*abs(sin(g.tick*8)),carry)}
+   if(hoops&&side===1){const beat=abs(sin(g.tick*8));arm=mix(arm,-.21-.29*beat,carry);fore=mix(fore,-.36-.87*beat,carry)}
    if(hoops){arm=mix(arm,-1.65-.94*swing,raise);fore=mix(fore,-1.27+.94*swing,raise);spread=mix(spread,.13,raise)}
    if(s===0){
     const a=side===1?13:10,m=motionWeight*.92
@@ -421,5 +417,28 @@ export function athlete(scene,p,i,s,weave=null,distanceLOD=false){
   }
   marker.visible=g.a.includes(i)&&s===0;halo.visible=g.a.includes(i)&&s!==0;marker.position.y=2.04+jump+.03*sin(clock*5)
  }
- return {animate,mesh,root,setDetail,disposeDetail}
+ // Ball presentation follows the actual animated palms, not estimated offsets
+ // from player origin. This is independent of authoritative match/online physics.
+ const rightPalm=new T.Vector3(),leftPalm=new T.Vector3()
+ function ballAnchor(g,out){
+  const q=g.p[i],sc=sin(yaw),cc=cos(yaw)
+  bones[sides[1].hand].localToWorld(rightPalm.set(0,-.072,.018))
+  out.copy(rightPalm)
+  if(hoops){
+   if(q.charge>0){
+    bones[sides[0].hand].localToWorld(leftPalm.set(0,-.072,.018))
+    out.add(leftPalm).multiplyScalar(.5);out.x+=sc*.08;out.z+=cc*.08;out.y+=.045
+   }else{
+    // A continuous court-to-palm bounce using the same cadence as the
+    // existing recorded bounce trigger. At the apex, the ball touches the palm.
+    const beat=abs(sin(g.tick*8)),floor=.145,top=max(floor+.20,rightPalm.y-.13)
+    out.x+=sc*.065;out.z+=cc*.065;out.y=floor+(top-floor)*beat*(2-beat)
+   }
+  }else if(football){
+   // The oval nests slightly inward from the carrying hand and against the chest.
+   out.x+=sc*.045-cc*.09;out.z+=cc*.045+sc*.09;out.y+=.065
+  }
+  return out
+ }
+ return {animate,mesh,root,setDetail,disposeDetail,ballAnchor}
 }

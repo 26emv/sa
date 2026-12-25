@@ -4,6 +4,10 @@ The release target is original game content and permitted redistribution of the 
 
 Approved inventory SHA-256 `b4726d0c0c37cb1a743443ec14af98e2568f380ffdcb3b55581066c06e8b1e67`
 
+## Hand-relative ball and all-sport foot contact (2026-12-25)
+
+Original runtime kinematic refinements to the existing anatomical rig: basketball and gridiron now share the contact solver with sport-specific lateral/ready/jump poses, and rendered held balls follow animated palms. Existing licensed soccer gait and recorded effects remain unchanged; no outside motion clips or sources were added. The asset inventory is unchanged. Rendered sport actions remain approximations rather than professional sports motion capture.
+
 ## Pitch and seated spectator refinement (2026-12-25)
 
 Runtime-only original geometry and shader adjustments: curved mown grass uses the existing approved Blender turf and field-painted markings with stable world-space positioning, and the same previously reviewed CC0 crowd topology now changes between seated and standing postures. Basketball plank variation and reflection grading are authored procedural changes. No third-party file, recording or asset inventory was added or altered. Actual close-camera and basketball screenshots, shader compilation and browser checks are required before release.

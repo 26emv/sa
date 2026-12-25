@@ -123,3 +123,52 @@ for(const sport of [1,2]){
  player.disposeDetail();player.mesh.geometry.dispose()
 }
 console.log('Basketball and football now use the anatomical LOD rig, with full close-up geometry')
+
+// Basketball and football now share the planted-foot solver. Exercise sprint,
+// lateral defense, abrupt stop, jump and pre-snap stance on their actual rigs.
+for(const sport of [1,2]){
+ const g=match(sport),i=sport===1?g.n:0,p=g.p[i],rig=athlete(new Three.Scene(),p,i,sport,null,true)
+ const previous=[null,null];let low=0,planted=0
+ g.ready=0;g.wait=0;g.o=0
+ for(let n=0;n<230;n++){
+  const speed=n<15?0:n<112?3.4:n<173?6.1:0,dir=n<130?Math.PI/2:0
+  p.dir=dir;p.vx=Math.sin(dir)*speed;p.vz=Math.cos(dir)*speed
+  p.x+=p.vx/60;p.z+=p.vz/60;g.tick+=1/60
+  if(sport===1){g.ball.x=p.x;g.ball.z=p.z+5;p.shot=n>=185&&n<205;p.kick=p.shot?.32-(n-185)/60:0}
+  rig.animate(g,1/60);rig.root.updateMatrixWorld(true);rig.mesh.skeleton.update()
+  for(const [j,k] of [8,14].entries()){
+   const a=rig.mesh.skeleton.bones[k].getWorldPosition(new Three.Vector3())
+   assert(a.y>-.035&&a.y<.68,'All sport ankles remain within ground/swing/jump range')
+   if(previous[j]&&n>=25&&n<165&&a.y<.14&&previous[j].y<.14){
+    low++;if(Math.hypot(a.x-previous[j].x,a.z-previous[j].z)<.035)planted++
+   }
+   previous[j]=a
+  }
+  assert(rig.mesh.skeleton.boneMatrices.every(Number.isFinite))
+ }
+ assert(low>25&&planted/low>.40,'Sport gait requires sustained stationary stance: '+sport+' '+planted+'/'+low)
+ console.log('World-space contact',sport,planted,'of',low,'low-boot frames')
+ rig.disposeDetail();rig.mesh.geometry.dispose()
+}
+// The ball meets the floor at a basketball bounce; at the apex it meets the
+// actual right palm. A held football stays within one ball length of the palm.
+for(const sport of [1,2]){
+ const g=match(sport),p=g.p[0],rig=athlete(new Three.Scene(),p,0,sport,null,true),anchor=new Three.Vector3()
+ g.ready=0;g.wait=0
+ for(let n=0;n<60;n++){g.tick=n/60;rig.animate(g,1/60)}
+ if(sport===1){
+  g.tick=Math.PI/8;rig.animate(g,1/60);rig.ballAnchor(g,anchor)
+  assert(Math.abs(anchor.y-.145)<.001,'Basketball center meets court at bounce radius')
+  g.tick=Math.PI/16;rig.animate(g,1/60);rig.ballAnchor(g,anchor)
+  const palm=rig.mesh.skeleton.bones[11].localToWorld(new Three.Vector3(0,-.072,.018))
+  assert(anchor.distanceTo(palm)<.22,'Dribble apex is under actual hand')
+  p.charge=.55;for(let n=0;n<20;n++)rig.animate(g,1/60)
+  rig.ballAnchor(g,anchor);assert(anchor.y>1.15&&anchor.y<2.4,'Shot gather lifts the ball')
+ }else{
+  rig.ballAnchor(g,anchor)
+  const palm=rig.mesh.skeleton.bones[11].localToWorld(new Three.Vector3(0,-.072,.018))
+  assert(anchor.distanceTo(palm)<.19&&anchor.y>.85&&anchor.y<1.8,'Football carry follows the right palm')
+ }
+ rig.disposeDetail();rig.mesh.geometry.dispose()
+}
+console.log('Court contact and actual hand-relative ball placement verified')

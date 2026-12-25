@@ -1,5 +1,5 @@
 import * as T from './assets/three.module.min.js'
-import {athlete} from './athlete.js?v=20261225-floodlit'
+import {athlete} from './athlete.js?v=20261225-ground-contact'
 import LOD from './assets/player-lod.js'
 const pi=Math.PI,colors=['#1672ff','#e92347']
 function canvas(w,h){let c=document.createElement('canvas');c.width=w;c.height=h;return c.getContext('2d')}
@@ -389,6 +389,7 @@ export function createView(el,g,side=0,local=false){
  const animateFans=terraces(scene,seating,add,mw,mh,full,s)
  const drive=side?-1:1,labels=s===0?['Broadcast','Pitchside','Wide','End line','Tactical','Player close']:['Broadcast','Close','Wide',s===1?'Baseline':'Quarterback']
  let scrimmage=s===2?box(scene,'#1675ff',0,.032,0,.085,.04,W*2):null
+ const heldBallPosition=new T.Vector3()
  let cx=g.ball.x,cz=g.ball.z,w,h,mode=s&&!local?3:0,zoom=full?.86:s===0?.98:1,previous=performance.now(),bx=cx,bz=cz,by=.16,quality=Math.min(devicePixelRatio,1.6),slow=0,limited=false
  return {label:labels[mode],orient(input){
   if(mode!==3)return input
@@ -403,15 +404,15 @@ export function createView(el,g,side=0,local=false){
  if(w!==el.clientWidth||h!==el.clientHeight){w=el.clientWidth;h=el.clientHeight;r.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix()}
  let b=g.ball;models.forEach(model=>model.animate(g,dt))
  let owner=g.p[g.o],tx=b.x,tz=b.z,ty=b.y
- if(owner){
+ if(owner&&s!==0){
+  const anchor=models[g.o].ballAnchor(g,heldBallPosition);tx=anchor.x;tz=anchor.z;ty=anchor.y
+ }else if(owner){
   const {root}=models[g.o],yaw=root.rotation.y,sc=Math.sin(yaw),cc=Math.cos(yaw)
-  let forward=s===0?.30+Math.min(.34,Math.hypot(owner.vx,owner.vz)*.049)*(.5+.5*Math.sin(owner.stride*1.3)):s===1?.33:.185,lateral=s===0?.115:s===1?.36:.22
-  if(s===1&&owner.charge){forward=.32;lateral=.04}
-  if(s===2&&g.ready>0){forward=.26;lateral=.09}
+  let forward=.30+Math.min(.34,Math.hypot(owner.vx,owner.vz)*.049)*(.5+.5*Math.sin(owner.stride*1.3)),lateral=.115
   tx=root.position.x+sc*forward+cc*lateral;tz=root.position.z+cc*forward-sc*lateral
-  ty=s===0?.112+Math.min(.035,Math.hypot(owner.vx,owner.vz)*.004)*Math.max(0,Math.sin(owner.stride*2.6)):s===2?1.23:owner.charge>0?1.6+.4*Math.min(owner.charge*3,1):.15+Math.abs(Math.sin(g.tick*8))*1.02
+  ty=.112+Math.min(.035,Math.hypot(owner.vx,owner.vz)*.004)*Math.max(0,Math.sin(owner.stride*2.6))
  }
- let ease=Math.hypot(bx-tx,bz-tz)>4||g.wait>0?1:1-Math.exp(-(owner?39:70)*dt)
+ let ease=Math.hypot(bx-tx,bz-tz)>4||g.wait>0||owner&&s!==0&&g.age>.12?1:1-Math.exp(-(owner?39:70)*dt)
  const oldX=bx,oldZ=bz
  bx+=(tx-bx)*ease;bz+=(tz-bz)*ease;by+=(ty-by)*ease
  ball.position.set(bx,by,bz)

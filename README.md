@@ -31,3 +31,5 @@ The full-size soccer stadium uses original canopy and ball geometry. Walking and
 The current visual presentation uses a lower broadcast perspective, floodlit evening arenas, detailed fictional uniforms, anatomical player topology for all sports, and animated 3D crowds across every stadium. Distant players use reduced geometry; closer players use the full Blender-derived mesh. The lower graphics mode remains available for unsupported WebGL devices.
 
 Close soccer cameras use a world-anchored, colour-matched near turf layer; the grass follows the pitch rather than the camera. Spectators now lower their hips into the modeled seats, bend their legs and react independently, while basket courts use warmer, varied plank grain.
+
+Basketball and gridiron use planted-foot IK during locomotion and court/ready poses. Rendered basketball dribbles meet the animated hand at the apex and the court at the bounce, and carried footballs follow the right palm. This does not change match physics or network state.
