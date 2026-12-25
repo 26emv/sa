@@ -109,6 +109,12 @@ async function play(touch,flat){
       await page.waitForTimeout(850)
       if(process.env.SHOTS)await page.screenshot({path:process.env.SHOTS+'/Soccer-player-close.jpg'})
     }
+    if(i>0&&!flat&&!touch){
+      await press(page.locator('#camera'))
+      assert.equal(await page.locator('#camera').innerText(),'Close')
+      await page.waitForTimeout(700)
+      if(process.env.SHOTS)await page.screenshot({path:process.env.SHOTS+'/'+sport+'-close.jpg'})
+    }
     await press(page.locator('#pause'))
     await press(button(page,'Resume'))
     await press(page.locator('#pause'))
