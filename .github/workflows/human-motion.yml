@@ -20,7 +20,7 @@ jobs:
       - name: Install Blender
         run: |
           sudo apt-get update -qq
-          sudo apt-get install --no-install-recommends -y blender webp
+          sudo apt-get install --no-install-recommends -y blender webp python3-numpy
       - name: Confirm ACCAD license and retrieve original archive
         run: |
           mkdir -p "$RUNNER_TEMP/capture"
@@ -32,7 +32,10 @@ jobs:
         run: |
           blender -b -t 4 --python-exit-code 1 --python .github/blender/capture-inspect.py -- "$RUNNER_TEMP/capture.zip" "$RUNNER_TEMP/capture"
           if test -f .github/blender/capture-retarget.py; then
-            blender -b -t 4 --python-exit-code 1 --python .github/blender/capture-retarget.py -- "$RUNNER_TEMP/capture"
+            /usr/bin/python3 .github/blender/capture-retarget.py "$RUNNER_TEMP/capture"
+            if test -f dist/assets/player-motion.js; then
+              cmp dist/assets/player-motion.js "$RUNNER_TEMP/capture/player-motion.js"
+            fi
           fi
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
