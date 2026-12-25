@@ -4,6 +4,10 @@ The release target is original game content and permitted redistribution of the 
 
 Approved inventory SHA-256 `b4726d0c0c37cb1a743443ec14af98e2568f380ffdcb3b55581066c06e8b1e67`
 
+## Pitch and seated spectator refinement (2026-12-25)
+
+Runtime-only original geometry and shader adjustments: curved mown grass uses the existing approved Blender turf and field-painted markings with stable world-space positioning, and the same previously reviewed CC0 crowd topology now changes between seated and standing postures. Basketball plank variation and reflection grading are authored procedural changes. No third-party file, recording or asset inventory was added or altered. Actual close-camera and basketball screenshots, shader compilation and browser checks are required before release.
+
 ## Floodlit 3D match presentation (2026-12-25)
 
 The new game presentation uses the existing reviewed Blender-derived CC0 anatomical body and head topology across all sports, with independently modeled protective equipment, shader-tailored fictional jerseys, original stadium floodlight architecture, and instanced animated spectators. No additional external assets, copied kits, commercial logos or commercial-game footage are included. Previously reviewed grass/fabric textures are reused, and close-range grass geometry is original. The fixed inventory is unchanged. Review actual browser screenshots rather than equating a Blender preview with runtime graphics.

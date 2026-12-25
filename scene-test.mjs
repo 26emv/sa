@@ -4,10 +4,10 @@ import * as Three from './dist/assets/three.module.min.js'
 import {match,step} from './dist/engine.js'
 import {readFileSync} from 'node:fs'
 import assert from 'node:assert/strict'
-let gpu=false,calls=0
+let gpu=false,calls=0,grassChecks=0
 const T={...Three,WebGLRenderer:class {
  shadowMap={};setPixelRatio(){} setSize(){} dispose(){}
- render(scene,camera){scene.updateMatrixWorld();camera.updateMatrixWorld();let meshes=0;scene.traverse(o=>{if(o.isMesh)meshes++;assert(o.matrixWorld.elements.every(Number.isFinite))});assert(meshes>50);let crowds=0;scene.traverse(o=>{if(o.name==='Animated supporter section'){assert(o.isInstancedMesh&&o.count>50);crowds++}});assert.equal(crowds,12,'Every arena must have 3D animated audiences');let rigs=0;scene.traverse(o=>{if(!o.isSkinnedMesh)return;rigs++;o.skeleton.update();assert(o.skeleton.bones.length===15);assert(o.geometry.attributes.position.count>1200);assert(o.skeleton.boneMatrices.every(Number.isFinite))});assert(rigs>=6);calls++}
+ render(scene,camera){scene.updateMatrixWorld();camera.updateMatrixWorld();let meshes=0;scene.traverse(o=>{if(o.isMesh)meshes++;assert(o.matrixWorld.elements.every(Number.isFinite))});assert(meshes>50);let crowds=0;scene.traverse(o=>{if(o.name==='Animated supporter section'){assert(o.isInstancedMesh&&o.count>50);crowds++}});assert.equal(crowds,12,'Every arena must have 3D animated audiences');let rigs=0;scene.traverse(o=>{if(!o.isSkinnedMesh)return;rigs++;o.skeleton.update();assert(o.skeleton.bones.length===15);assert(o.geometry.attributes.position.count>1200);assert(o.skeleton.boneMatrices.every(Number.isFinite))});assert(rigs>=6);scene.traverse(o=>{if(o.name==='Close range grass'){assert(o.isInstancedMesh);assert([8000,16000].includes(o.count));assert.equal(o.geometry.attributes.position.count,18);assert(o.geometry.attributes.normal.array.every(Number.isFinite));assert(!o.frustumCulled);const shader={uniforms:{},vertexShader:'#include <begin_vertex>',fragmentShader:'#include <map_fragment>\n#include <normal_fragment_begin>'};o.material.onBeforeCompile(shader);assert(shader.vertexShader.includes('grassCentre')&&shader.fragmentShader.includes('paintedTurf'));grassChecks++}});calls++}
 }}
 const createView=new Function('T','athlete','LOD',readFileSync('dist/view.js','utf8').replace(/^import .*\n/gm,'').replace('export function','function')+';return createView')(T,athlete,LOD)
 global.Image=class {};global.devicePixelRatio=1
@@ -18,6 +18,7 @@ for(gpu of [false,true])for(let s=0;s<3;s++){
  v.dispose()
 }
 assert.equal(calls,9)
+assert(grassChecks>=3,'Close range turf geometry and shader setup are tested')
 console.log('Scene construction and finite transforms verified with mock renderer')
 for(let s of [1,2])for(let side of [0,1]){
  const v=createView({clientWidth:1280,clientHeight:720,replaceChildren(){}},match(s),side)
