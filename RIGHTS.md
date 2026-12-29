@@ -9,7 +9,8 @@ Approved inventory SHA-256 `b4726d0c0c37cb1a743443ec14af98e2568f380ffdcb3b555810
 Original runtime-only tailoring of the approved anatomical meshes (basketball tank
 and shorts, football shoulder yoke and padding), jersey lettering, neutral match
 lighting, gradual stopped-foot recovery, and original arena club level, technical
-areas, spectator seating colors and continuous stair handrails. No new asset files,
+areas, spectator seating colors and continuous stair handrails. Static architectural
+boxes share instanced materials and retain their authored colors. No new asset files,
 external artwork, recordings, motion clips, logos or dependencies. The asset inventory
 and mobile player-detail budgets are unchanged; actual browser captures and real-device
 performance review remain necessary.

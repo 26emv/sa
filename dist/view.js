@@ -1,5 +1,5 @@
 import * as T from './assets/three.module.min.js'
-import {athlete} from './athlete.js?v=20261228-sport-architecture'
+import {athlete} from './athlete.js?v=20261228-sport-architecture-v2'
 import LOD from './assets/player-lod.js'
 const pi=Math.PI,colors=['#1672ff','#e92347']
 function canvas(w,h){let c=document.createElement('canvas');c.width=w;c.height=h;return c.getContext('2d')}
@@ -315,6 +315,17 @@ export function createView(el,g,side=0,local=false){
      const panel=point(0,.65,fieldEdge+offset*.51-.40)
      box(group,board,panel.x,panel.y,panel.z,3.60,.55,.045)
     }
+   }
+   // Batch plain architectural boxes with the same lighting response. Each
+   // keeps its own original color/transform; no extra textures or shadow pass.
+   const solidMaterials=new Set(Object.values(materials))
+   const solids=group.children.filter(o=>o.isMesh&&!o.isInstancedMesh&&o.geometry===geo.box&&solidMaterials.has(o.material))
+   if(solids.length>1){
+    const batch=new T.InstancedMesh(geo.box,new T.MeshStandardMaterial({color:0xffffff,roughness:.78}),solids.length)
+    for(let j=0;j<solids.length;j++){
+     const mesh=solids[j];mesh.updateMatrix();batch.setMatrixAt(j,mesh.matrix);batch.setColorAt(j,mesh.material.color);group.remove(mesh)
+    }
+    batch.name='Batched stadium architecture';group.add(batch)
    }
 
   }
