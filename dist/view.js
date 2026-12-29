@@ -94,6 +94,32 @@ const turfGLSL=`
   return mix(paint,grass,.82*mask)*mix(.96+.10*clamp(grass.g*4.,0.,1.),1.,mask);
  }
 `
+// Dimensions shared by the terraces and their surrounding arena shell.
+function seatingLayout(s){
+ if(!s)return {rise:13.5,run:20.4,rows:6,landing:0,offset:1.35}
+ const rows=5,rowRise=s===1?.44:.48,rowDepth=s===1?.98:1.04,landing=1.05
+ return {rise:3*rows*rowRise,run:3*(rows*rowDepth+landing),rows,landing,offset:1.0}
+}
+// Frame the controlled athlete first, then only nearby action. Far-away passes
+// should not pull the camera off the defender; the wide view remains available.
+function closeAction(g,side,models,bx,by,bz){
+ const active=g.a[side],focus=models[active]?.root.position
+ if(!focus)return [{x:bx,y:Math.max(.9,by),z:bz}]
+ const radius=g.s===1?7:11,points=[{x:focus.x,y:.08,z:focus.z},{x:focus.x,y:2.05,z:focus.z}]
+ const nearby=(x,z)=>Math.hypot(x-focus.x,z-focus.z)<=radius
+ if(nearby(bx,bz))points.push({x:bx,y:by,z:bz})
+ let opponent=-1,best=g.s===1?4.5:6
+ for(let i=0;i<g.p.length;i++)if(g.p[i].team!==side){
+  const q=models[i].root.position,d=Math.hypot(q.x-focus.x,q.z-focus.z)
+  if(d<best){best=d;opponent=i}
+ }
+ const other=g.flight?.target>=0?g.flight.target:g.o
+ for(const i of new Set([opponent,other]))if(i>=0&&i!==active&&models[i]){
+  const q=models[i].root.position
+  if(nearby(q.x,q.z))points.push({x:q.x,y:.08,z:q.z},{x:q.x,y:2.05,z:q.z})
+ }
+ return points
+}
 export function createView(el,g,side=0,local=false){
  let {s,L,W}=g,{c,mw,mh}=court(g),full=s===0&&g.n===11,r,web=document.createElement('canvas')
  if(!web.getContext('webgl2',{antialias:true}))return flat(el,g,c,mw,mh)
@@ -173,7 +199,7 @@ export function createView(el,g,side=0,local=false){
   const frame=new T.BoxGeometry(1,1,1),steel=new T.MeshStandardMaterial({color:0x52677c,roughness:.6,metalness:.44}),fascia=new T.MeshStandardMaterial({color:0x27384d,roughness:.72}),lamp=new T.MeshBasicMaterial({color:0xfff3d7,toneMapped:false}),roofmat=new T.MeshStandardMaterial({color:0x273649,roughness:.81,side:T.DoubleSide})
   const up=new T.Vector3(0,1,0),pose=new T.Object3D()
   for(let axis of [0,1])for(let d of [-1,1]){
-   const rise=s===0?13.5:s===1?12:17,run=s===0?20.4:rise*.68,roofY=rise+2.4
+   const {rise,run}=seatingLayout(s),roofY=rise+2.4
    const span=(axis?mh:mw)+run,edge=(axis?mw:mh)+run*.32,back=(axis?mw:mh)+run+2.4
    const group=new T.Group();scene.add(group);canopies.push({axis,d,group})
    const point=(u,y,v)=>new T.Vector3(axis?d*v:u,y,axis?u:d*v),a=point(-span,roofY,edge),b=point(span,roofY,edge),c=point(span,roofY+2.3,back),e=point(-span,roofY+2.3,back)
@@ -218,17 +244,18 @@ export function createView(el,g,side=0,local=false){
  for(let j=0;j<panels;j++)box(scene,board,(j+.5-panels/2)*2*mw/panels,.48,d*mh,2*mw/panels-.04,.96,.18)
  if(full)for(let j=0;j<6;j++)box(scene,board,d*mw,.48,(j-2.5)*2*mh/6,.18,.96,2*mh/6-.04)
  for(let axis of [0,1]){
-  let width=axis?mh:mw,depth=axis?mw:mh,rise=s===0?13.5:s===1?12:17,run=s===0?20.4:rise*.68
+  let width=axis?mh:mw,depth=axis?mw:mh
+  const {rise,run,rows,landing,offset}=seatingLayout(s)
   const tiers=3
   for(let j=0;j<tiers;j++){
-   const drop=rise/tiers,back=run/tiers,at=depth+(s===0?1.35:0)+j*back,slant=back*.78
+   const drop=rise/tiers,back=run/tiers,at=depth+offset+j*back,slant=s===0?back*.78:back-landing
    const strip=new T.PlaneGeometry(width*2+2*(j+1)*back,Math.hypot(drop,slant)+.04,12,1),uv=strip.getAttribute('uv')
    for(let n=0;n<uv.count;n++)uv.setXY(n,uv.getX(n)*(width+back*(j+1))*2/(rise*3.6),(j+uv.getY(n))/tiers)
    let wall=add(scene,new T.Mesh(strip,fanMaterial),axis?d*(at+slant/2):0,drop*(j+.5),axis?0:d*(at+slant/2))
    wall.name='Occluding stand backing';wall.visible=false;wall.rotation.order='YXZ';wall.rotation.x=-Math.atan2(slant,drop);wall.rotation.y=axis?-d*pi/2:d>0?pi:0
-   const tread=add(scene,new T.Mesh(new T.PlaneGeometry(width*2+2*(j+1)*back,back-slant+.02),new T.MeshBasicMaterial({color:0x132135})),axis?d*(at+(back+slant)/2):0,drop*(j+1),axis?0:d*(at+(back+slant)/2))
+   const tread=add(scene,new T.Mesh(new T.PlaneGeometry(width*2+2*(j+1)*back,back-slant+.02),new T.MeshBasicMaterial({color:0x132135})),axis?d*(at+(back+slant)/2):0,s===0?drop*(j+1):drop*(j+1)-drop/rows+.14,axis?0:d*(at+(back+slant)/2))
    tread.rotation.order='YXZ';tread.rotation.y=wall.rotation.y;tread.rotation.x=-pi/2
-   seating.push({wall,tread,axis,d,tier:j,drop,back,width,depth:at})
+   seating.push({wall,tread,axis,d,tier:j,drop,back,width,depth:at,rows,landing})
   }
  }
  let first=scene.children.length
@@ -390,12 +417,15 @@ export function createView(el,g,side=0,local=false){
  const drive=side?-1:1,labels=s===0?['Broadcast','Pitchside','Wide','End line','Tactical','Player close']:['Broadcast','Close','Wide',s===1?'Baseline':'Quarterback']
  let scrimmage=s===2?box(scene,'#1675ff',0,.032,0,.085,.04,W*2):null
  const heldBallPosition=new T.Vector3()
- let cx=g.ball.x,cz=g.ball.z,w,h,mode=s&&!local?3:0,zoom=full?.86:s===0?.98:1,previous=performance.now(),bx=cx,bz=cz,by=.16,quality=Math.min(devicePixelRatio,1.6),slow=0,limited=false
+ let cx=g.ball.x,cz=g.ball.z,w,h,mode=s&&!local?3:0,zoom=full?.86:s===0?.98:1,previous=performance.now(),bx=cx,bz=cz,by=.16,quality=Math.min(devicePixelRatio,1.6),slow=0,limited=false,closeDistance=0
  return {label:labels[mode],orient(input){
   if(mode!==3)return input
   return {...input,x:-(input.z||0)*drive,z:(input.x||0)*drive}
  },camera(){mode=(mode+1)%labels.length
-  if(s===0&&mode===5){zoom=full?.17:.31;const p=g.p[g.a[side]];if(p){cx=p.x;cz=p.z}}
+  if(s===0&&mode===5||s!==0&&mode===1){
+   if(s===0)zoom=full?.17:.31
+   closeDistance=0;const p=g.p[g.a[side]];if(p){cx=p.x;cz=p.z}
+  }
   return labels[mode]},draw(state){
  g=state
  let now=performance.now(),dt=Math.max(1/300,Math.min(.075,(now-previous)/1000));previous=now
@@ -439,12 +469,32 @@ export function createView(el,g,side=0,local=false){
  if(s===0&&mode===5){const focus=g.p[g.a[side]];if(focus){lookX=focus.x+focus.vx*.12;lookZ=focus.z+focus.vz*.12}}
  if(mode===3&&s===1&&g.team===side)lookX+=drive*Math.min(1.75,(L-drive*bx)*.11)
  const limit=Math.max(L*.35,L-dist*.19*Math.min(w/h,2))
- cx+=((mode===3||mode===5?lookX:Math.max(-limit,Math.min(limit,lookX)))-cx)*pan;cz+=(lookZ*(mode===5?1:wide?.64:mode===3&&!portrait?.66:.86)-cz)*pan
+ if(!(s!==0&&mode===1)){cx+=((mode===3||mode===5?lookX:Math.max(-limit,Math.min(limit,lookX)))-cx)*pan;cz+=(lookZ*(mode===5?1:wide?.64:mode===3&&!portrait?.66:.86)-cz)*pan}
  let tilt=s===0&&mode===0?.38:.51+.12*zoom+Math.max(0,zoom-1)*.17
  if(!s&&mode===4)tilt=1.29
  if(!s&&mode===1)tilt=.17
  if(!s&&mode===5)tilt=.20
- if(mode===3){
+ if(s!==0&&mode===1){
+  const points=closeAction(g,side,models,bx,by,bz),xs=points.map(p=>p.x),zs=points.map(p=>p.z)
+  const aimX=(Math.min(...xs)+Math.max(...xs))/2,aimZ=(Math.min(...zs)+Math.max(...zs))/2
+  // Smooth target motion, but bound lag after a switch or sudden turnover.
+  const follow=1-Math.exp(-9*dt),lag=s===1?2.0:3.0
+  cx= Math.max(aimX-lag,Math.min(aimX+lag,cx+(aimX-cx)*follow))
+  cz= Math.max(aimZ-lag,Math.min(aimZ+lag,cz+(aimZ-cz)*follow))
+  const angle=.46,sy=Math.sin(angle),co=Math.cos(angle),aimY=1.22
+  const tan=Math.tan(camera.fov*pi/360),aspect=Math.max(.1,w/h)
+  let needed=s===1?9.2:13.3
+  // Fit the top and bottom of each athlete with screen margins. Perspective
+  // depth matters: foreground bodies otherwise clip even when their feet fit.
+  for(const p of points){
+   const x=p.x-cx,y=p.y-aimY,z=p.z-cz,depth=y*sy+z*co
+   needed=Math.max(needed,depth+(Math.abs(x)+.38)/(tan*aspect*.80),
+    depth+(Math.abs(y*co-z*sy)+.32)/(tan*.70))
+  }
+  closeDistance=closeDistance?Math.max(needed,closeDistance+(needed-closeDistance)*(1-Math.exp(-3*dt))):needed
+  camera.position.set(cx,aimY+closeDistance*sy,cz+closeDistance*co)
+  camera.lookAt(cx,aimY,cz)
+ }else if(mode===3){
   let hoops=s===1,away=g.team!==side,back=(full?20:hoops?10.6:12.7)*(portrait?1.38:1),height=(full?11.5:hoops?7.3:7.7)*(portrait?1.33:1)
   let advance=away?-.8:hoops?Math.min(5.55,(L-drive*cx)*.38):full?6.5:3.7
   camera.position.set(cx-drive*back,height,cz)
@@ -456,9 +506,12 @@ export function createView(el,g,side=0,local=false){
  }
  {
   const near=models.map((model,i)=>({i,dist:model.root.position.distanceTo(camera.position)})).sort((a,b)=>a.dist-b.dist)
-  const tight=s===0&&(mode===1||mode===5),budget=limited?(tight?3:2):portrait?3:tight?6:4
+  const soccerTight=s===0&&(mode===1||mode===5),tight=mode===1||soccerTight,budget=limited?(soccerTight?3:2):portrait?3:soccerTight?6:4
   const close=new Set(near.filter(a=>a.dist<(tight?35:27)).slice(0,budget).map(a=>a.i))
-  if(tight)close.add(g.a[side])
+  if(tight&&!close.has(g.a[side])){
+   if(s!==0&&close.size>=budget)close.delete([...close].at(-1))
+   close.add(g.a[side])
+  }
   for(let i=0;i<models.length;i++){models[i].setDetail(close.has(i));models[i].mesh.castShadow=near.find(a=>a.i===i).dist<73}
  }
  sun.position.set(cx-18,32,cz+15);sun.target.position.set(cx,0,cz)
@@ -581,6 +634,11 @@ function terraces(scene,sections,add,L,W,full=false,sport=0){
     transformed.z+=sit*.13*forearm;
     transformed.y+=sit*.035*forearm;
    }
+   // Different upper-body widths, seated lean and head inclination; feet
+   // remain at their seat/tread. No extra meshes or material draw calls.
+   float upper=smoothstep(.89,1.42,position.y);
+   transformed.x*=1.+upper*(fract(seed*31.7)-.5)*.14;
+   transformed.z+=upper*(fract(seed*19.1)-.38)*.12;
    transformed.x+=.029*sin(phase)*position.y;
    float glance=.10*sin(phase*.34+seed*39.);
    if(position.y>1.38) transformed.x+=glance*(position.y-1.38);
@@ -599,12 +657,17 @@ function terraces(scene,sections,add,L,W,full=false,sport=0){
  const railMat=new T.MeshStandardMaterial({color:0xadb5b9,metalness:.67,roughness:.43})
  let seed=296781;const rand=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296)
  for(const section of sections){
-  const {axis,d,tier,drop,back,width,depth}=section,rows=sport===0?6:4,spacing=(sport===0?.72:.70)+tier*.07,span=width+(tier+.4)*back,n=Math.floor(span*2/spacing)
+  const {axis,d,tier,drop,back,width,depth,rows,landing}=section,spacing=(sport===0?.72:.70)+tier*.07,span=width+(tier+.4)*back,n=Math.floor(span*2/spacing)
   const fans=new T.InstancedMesh(tier===0?fanGeo:geo,mat,n*rows),seats=new T.InstancedMesh(seatGeometry,seatMaterial,n*rows),bases=new T.InstancedMesh(seatBaseGeo,seatMaterial,n*rows),pose=new T.Object3D()
   const structure=new T.Group();scene.add(structure);structure.add(seats,bases)
-  const steps=new T.InstancedMesh(concreteGeo,concreteMat,rows),nosing=new T.InstancedMesh(concreteGeo,nosingMat,rows)
-  const aisleCount=Math.ceil(n/22)+1,rails=new T.InstancedMesh(concreteGeo,railMat,aisleCount*(rows+1))
-  const rowDepth=back/rows,rowRise=drop/rows
+  const steps=new T.InstancedMesh(concreteGeo,concreteMat,rows+(landing?1:0)),nosing=new T.InstancedMesh(concreteGeo,nosingMat,rows)
+  const aisleEvery=sport===0?22:18,aisles=[]
+  for(let col=Math.floor(aisleEvery/2);col<n-1;col+=aisleEvery)aisles.push(col)
+  const aisleColumns=new Set(aisles.flatMap(col=>[col,col+1]))
+  const rails=new T.InstancedMesh(concreteGeo,railMat,Math.max(1,aisles.length*rows))
+  const stairSteps=new T.InstancedMesh(concreteGeo,concreteMat,Math.max(1,aisles.length*rows))
+  const rowDepth=(back-landing)/rows,rowRise=drop/rows
+  const aisleX=col=>(col+.5-(n-1)/2)*spacing
   function place(mesh,i,x,y,z,sx,sy,sz,rotation=0){
    pose.position.set(axis?d*z:x,y,axis?x:d*z);pose.rotation.set(0,rotation,0);pose.scale.set(sx,sy,sz);pose.updateMatrix();mesh.setMatrixAt(i,pose.matrix)
   }
@@ -613,32 +676,48 @@ function terraces(scene,sections,add,L,W,full=false,sport=0){
    const floor=tier*drop+row*rowRise+.14
    // Solid risers fill the space below each tread; the former sloped backing
    // must remain hidden because it intersects the bent seated geometry.
-   place(steps,row,0,floor-(rowRise+.14)/2,platform+rowDepth*.5,axis?rowDepth:span*2,rowRise+.14,axis?span*2:rowDepth)
+   const thickness=sport===0?rowRise+.14:floor
+   place(steps,row,0,floor-thickness/2,platform+rowDepth*.5,axis?rowDepth:span*2,thickness,axis?span*2:rowDepth)
    place(nosing,row,0,floor+.01,platform+.035,axis?.065:span*2,.035,axis?span*2:.065)
   }
-  let k=0
-  for(let a=0;a<aisleCount;a++){
-   const col=Math.min(n-1,a*22),x=(col-(n-1)/2)*spacing
-   for(let row=0;row<=rows;row++){
-    const floor=tier*drop+Math.min(row,rows-1)*rowRise+.14,platform=depth+Math.min(row,rows-1)*rowDepth
-    place(rails,k++,x,floor+.40,platform+.22,.035,.80,.035)
+  if(landing){
+   const floor=tier*drop+(rows-1)*rowRise+.14
+   place(steps,rows,0,floor/2,depth+rows*rowDepth+landing*.5,axis?landing:span*2,floor,axis?span*2:landing)
+   section.tread.position.y=floor+.012
+  }
+  let k=0,stairCount=0
+  for(const col of aisles){
+   const x=aisleX(col)
+   for(let row=0;row<rows;row++){
+    const floor=tier*drop+row*rowRise+.14,platform=depth+row*rowDepth
+    // Intermediate stair step halves the seating riser; rail stays at aisle edge.
+    if(row||tier)place(stairSteps,stairCount++,x,floor-rowRise*.75,platform-rowDepth*.25,axis?rowDepth*.5:spacing*2,rowRise*.5,axis?spacing*2:rowDepth*.5)
+    place(rails,k++,x+spacing*.89,floor+.40,platform+.22,.035,.80,.035)
    }
   }
-  steps.name='Solid seating risers';structure.add(steps,nosing,rails)
+  rails.count=k;stairSteps.count=stairCount
+  steps.name='Solid seating risers';stairSteps.name='Aisle half steps'
+  structure.add(steps,nosing,rails,stairSteps)
+  seats.name='Spectator chairs';bases.name='Spectator seat bases'
+  let seated=0,occupied=0
   for(let i=0;i<n*rows;i++){
    const row=Math.floor(i/n),col=i%n,x=(col-(n-1)/2)*spacing,platform=depth+row*rowDepth
-   const floor=tier*drop+row*rowRise+.14,at=platform+rowDepth*.57,aisle=col%22===0||col%22===1
-   const empty=aisle||rand()<.075,rot=section.wall.rotation.y
-   // Model actual chair backs, chair bases and concrete treads; leave stair aisles.
-   place(seats,i,x,floor+.61,at+.24,aisle?.001:.99,aisle?.001:1,aisle?.001:1,rot)
-   place(bases,i,x,floor+.41,at+.03,aisle?.001:1,aisle?.001:1,aisle?.001:1,rot)
-   pose.position.set(axis?d*(at-.08):x,floor,axis?x:d*(at-.08))
-   pose.rotation.set(0,rot+(rand()-.5)*.52,0)
-   pose.scale.set(.87+rand()*.18,.83+rand()*.23,.87+rand()*.15)
-   if(empty)pose.scale.setScalar(.001)
-   pose.updateMatrix();fans.setMatrixAt(i,pose.matrix)
-   fans.setColorAt(i,new T.Color(colors[Math.floor(rand()*colors.length)]).multiplyScalar(.73+rand()*.27))
+   const floor=tier*drop+row*rowRise+.14,at=platform+rowDepth*.66,aisle=aisleColumns.has(col)
+   if(aisle)continue
+   const empty=rand()<.075,rot=section.wall.rotation.y
+   // The chair back faces the pitch, hips align above the seat, and seated
+   // feet have room on the tread in front. Aisles contain no chair/fan instances.
+   place(seats,seated,x,floor+.61,at+.24,.99,1,1,rot)
+   place(bases,seated++,x,floor+.41,at+.03,1,1,1,rot)
+   if(empty)continue
+   const lateral=(rand()-.5)*.07,depthJitter=(rand()-.5)*.035
+   pose.position.set(axis?d*(at-.03+depthJitter):x+lateral,floor,axis?x+lateral:d*(at-.03+depthJitter))
+   pose.rotation.set(0,rot+(rand()-.5)*.22,0)
+   pose.scale.set(.86+rand()*.20,.88+rand()*.14,.88+rand()*.12)
+   pose.updateMatrix();fans.setMatrixAt(occupied,pose.matrix)
+   fans.setColorAt(occupied++,new T.Color(colors[Math.floor(rand()*colors.length)]).multiplyScalar(.73+rand()*.27))
   }
+  seats.count=bases.count=seated;fans.count=occupied
   fans.name='Animated supporter section';section.fans=fans;section.seats=seats;section.structure=structure;scene.add(fans)
  }
  let goals=0
