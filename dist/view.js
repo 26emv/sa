@@ -1,5 +1,5 @@
 import * as T from './assets/three.module.min.js'
-import {athlete} from './athlete.js?v=20261228-sport-architecture-v2'
+import {athlete} from './athlete.js?v=20261228-sport-architecture-v3'
 import LOD from './assets/player-lod.js'
 const pi=Math.PI,colors=['#1672ff','#e92347']
 function canvas(w,h){let c=document.createElement('canvas');c.width=w;c.height=h;return c.getContext('2d')}

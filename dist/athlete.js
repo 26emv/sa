@@ -357,7 +357,7 @@ export function athlete(scene,p,i,s,weave=null,distanceLOD=false){
  if(distanceLOD){positions=[];color=[];indices=[];weights=[];joints=[];uv=[];surfaces=[];bodyParts=[]}
  const halo=new T.Mesh(new T.RingGeometry(.45,.492,56),new T.MeshBasicMaterial({color:p.team?0xff536a:0x62eaff,side:T.DoubleSide}));halo.rotation.x=-PI/2;halo.position.y=.018;root.add(halo)
  const marker=new T.Mesh(new T.ConeGeometry(.073,.115,4),new T.MeshBasicMaterial({color:p.team?0xff5467:0x5bddff}));marker.rotation.z=PI;marker.position.y=2.04;root.add(marker)
- const feet=sides.map(({side})=>({side,x:p.x,z:p.z,grounded:false,initialized:false}))
+ const feet=sides.map(({side})=>({side,x:p.x,z:p.z,grounded:false,initialized:false,lastX:p.x,lastZ:p.z,lastY:.088}))
  const down=new T.Vector3(0,-1,0),forwardAxis=new T.Vector3(0,0,1)
  const inverseHip=new T.Quaternion(),inverseLeg=new T.Quaternion(),chain=new T.Quaternion(),basis=new T.Matrix4()
  // Two-link IK with a consistent forward knee pole, including lateral targets.
@@ -431,17 +431,17 @@ export function athlete(scene,p,i,s,weave=null,distanceLOD=false){
     const i=f.side===1?3:0,lead=.25+.08*gaitBlend
     const leadX=s===0?baseX:baseX+moveX*lead*.72,leadZ=s===0?lead:baseZ+moveZ*lead
     const foot=world(leadX,leadZ)
-    if(reset||!f.initialized||jump>.015){f.x=neutral.x;f.z=neutral.z;f.grounded=false;f.initialized=true}
+    if(reset||!f.initialized||jump>.015){f.x=neutral.x;f.z=neutral.z;f.lastX=neutral.x;f.lastZ=neutral.z;f.lastY=.088;f.grounded=false;f.initialized=true}
     let target,roll=0
     if(jump>.015){target={x:baseX,y:.088+jump+.03*sin(PI*release),z:baseZ+.035}}
     else if(speed<.32||set){
      // Ease to a stable stance instead of teleporting the feet when input
      // is released. Lift the recovering foot just enough to clear the floor.
-     const a=local(f.x,f.z),distance=Math.hypot(a.x-baseX,a.z-baseZ)
+     const a=local(f.lastX,f.lastZ),distance=Math.hypot(a.x-baseX,a.z-baseZ)
      const blend=reset?1:damp(set?14:8)
      const x=mix(a.x,baseX,blend),z=mix(a.z,baseZ,blend),next=world(x,z)
      f.x=next.x;f.z=next.z;f.grounded=false
-     target={x,y:.088+Math.min(.065,distance*.19)*(set?0:1),z}
+     target={x,y:mix(f.lastY,.088+Math.min(.045,distance*.12)*(set?0:1),blend),z}
     }
     else if(stance){
      if(!f.grounded){f.x=foot.x;f.z=foot.z}
@@ -473,6 +473,7 @@ export function athlete(scene,p,i,s,weave=null,distanceLOD=false){
      target.y=mix(target.y,.114+.18*sin(PI*t),hit);roll=mix(roll,-.16-.4*sin(PI*t),hit)
      f.grounded=false
     }
+    const rendered=world(target.x,target.z);f.lastX=rendered.x;f.lastZ=rendered.z;f.lastY=target.y
     goals.push([target,roll])
    }
   }

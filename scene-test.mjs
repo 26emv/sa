@@ -280,3 +280,25 @@ for(const high of [false,true]){
  assert(measurements[1].hem<.64,'Basketball shorts have a visibly extended hem')
 }
 console.log('Sport-specific shoulder and short silhouettes verified at both detail levels')
+
+// A swinging foot's last rendered target, not its previous planted anchor,
+// seeds the stationary stance. This catches the metre-scale snap that an
+// aggregate planted-frame test alone missed at the end of a forward sprint.
+for(const sport of [0,1,2]){
+ const g=match(sport),p=g.p[0],rig=athlete(new Three.Scene(),p,0,sport,null,true)
+ p.x=p.z=0;p.dir=0;g.wait=g.ready=0;g.o=-1;g.team=p.team
+ const previous=[null,null];let peak=0
+ for(let frame=0;frame<145;frame++){
+  const speed=frame<20?0:frame<90?4.5:0;p.vx=0;p.vz=speed;p.z+=speed/60
+  Object.assign(g.ball,{x:0,z:p.z+6});g.tick+=1/60
+  rig.animate(g,1/60);rig.root.updateMatrixWorld(true)
+  for(const [n,b] of [8,14].entries()){
+   const pos=rig.mesh.skeleton.bones[b].getWorldPosition(new Three.Vector3())
+   if(frame>=102&&frame<125)peak=Math.max(peak,pos.distanceTo(previous[n]))
+   previous[n]=pos
+  }
+ }
+ assert(peak<.09,'Abrupt stop must recover without a visible ankle pop: '+sport+' '+peak)
+ console.log('Post-stop ankle transition',sport,peak.toFixed(3),'m peak frame displacement')
+ rig.disposeDetail();rig.mesh.geometry.dispose()
+}
