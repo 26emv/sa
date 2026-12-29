@@ -4,6 +4,10 @@ The release target is original game content and permitted redistribution of the 
 
 Approved inventory SHA-256 `b4726d0c0c37cb1a743443ec14af98e2568f380ffdcb3b55581066c06e8b1e67`
 
+## Close cameras and seating proportions (2026-12-28)
+
+Original runtime camera composition, concrete treads, chair/aisle placement and spectator silhouette refinements. Uses the existing reviewed crowd geometry and materials, no new third-party assets, recordings or dependencies. Asset inventory unchanged. Browser comparison screenshots are required to review the seating and framing visually.
+
 ## Hand-relative ball and all-sport foot contact (2026-12-25)
 
 Original runtime kinematic refinements to the existing anatomical rig: basketball and gridiron now share the contact solver with sport-specific lateral/ready/jump poses, and rendered held balls follow animated palms. Existing licensed soccer gait and recorded effects remain unchanged; no outside motion clips or sources were added. The asset inventory is unchanged. Rendered sport actions remain approximations rather than professional sports motion capture.
