@@ -1,10 +1,11 @@
 import * as T from './assets/three.module.min.js'
-import {athlete} from './athlete.js?v=20261225-ground-contact'
+import {athlete} from './athlete.js?v=20261229-match-presentation'
 import LOD from './assets/player-lod.js'
 const pi=Math.PI,colors=['#1672ff','#e92347']
 function canvas(w,h){let c=document.createElement('canvas');c.width=w;c.height=h;return c.getContext('2d')}
 function court({s,L,W,n}){
  const full=s===0&&n===11
+ let rng=712231;const random=()=>((rng=(Math.imul(rng,1664525)+1013904223)>>>0)/4294967296)
  let c=canvas(2048,1024),mw=L+(s===2||full?5:2),mh=W+(full?4:2)
  c.scale(1024/mw,512/mh);c.translate(mw,mh)
  function rect(x,z,w,h,color){c.fillStyle=color;c.fillRect(x,z,w,h)}
@@ -12,22 +13,33 @@ function court({s,L,W,n}){
  function circle(x,z,r,a=0,b=2*pi){c.beginPath();c.arc(x,z,r,a,b);c.stroke()}
  rect(-mw,-mh,mw*2,mh*2,s===1?'#112451':'#245832')
  if(s===1){
- for(let j=0;j<100;j++)for(let x=-L-Math.random()*2.3;x<L;x+=2.3){
- let z=-W+j*.15
- rect(x,z,2.31,.155,'hsl(35 57% '+(62+Math.random()*15)+'%)')
- rect(x,z,2.3,.012,'#69431b5c');rect(x,z,.015,.15,'#7a4d2c55')
- for(let k=0;k<10;k++)rect(x+Math.random()*.8,z+Math.random()*.14,Math.random()*1.45,.01,k%2?'#ae783340':'#ffffef32')
+ // Long maple staves, staggered end joints, restrained grain and
+ // a warm finish. Preserve the existing rule markings on top.
+ for(let j=0;j<100;j++){
+  const z=-W+j*.15,offset=random()*2.55
+  for(let x=-L-offset;x<L;x+=2.55){
+   const start=Math.max(-L,x),end=Math.min(L,x+2.55),span=end-start
+   if(span<=0)continue
+   const tone=58+random()*12
+   rect(start,z,span+.004,.151,'hsl('+(31+random()*6)+' 45% '+tone+'%)')
+   rect(start,z,span,.007,'#6a431f5a')
+   if(x>=-L)rect(x,z,.012,.15,'#57371966')
+   for(let k=0;k<7;k++){
+    const a=start+random()*span,len=Math.min(end-a,.25+random()*1.4)
+    rect(a,z+.016+random()*.125,len,.003+random()*.004,k%2?'#8c572326':'#fff2d22a')
+   }
+  }
  }
  rect(-mw,-mh,2,mh*2,'#102547');rect(L,-mh,2,mh*2,'#102547')
  }else{
  for(let x=-L,i=0;x<L;x+=L/6,i++)rect(x,-W,L/6,2*W,s===0?(i%2?'#477d36':'#3b7130'):(i%2?'#477733':'#487b34'))
- for(let i=0;i<80000;i++)rect((Math.random()-.5)*2*L,(Math.random()-.5)*2*W,.04,.09,Math.random()<.5?'#14380021':'#e3ed6017')
+ for(let i=0;i<80000;i++)rect((random()-.5)*2*L,(random()-.5)*2*W,.04,.09,random()<.5?'#14380021':'#e3ed6017')
  }
  c.save();c.setTransform(1,0,0,1,0,0)
  let pixels=c.getImageData(0,0,2048,1024),data=pixels.data
  for(let y=0;y<1024;y++)for(let x=0;x<2048;x++){
   let n=4*(y*2048+x),edge=((x-1024)/1024)**2+((y-512)/512)**2
-  let shade=(s===1?1.04:1.095)-.125*edge+(Math.random()-.5)*(s===1?.048:.17)+.014*Math.sin(y*.35+x*.007)
+  let shade=(s===1?.96:1.055)-.125*edge+(random()-.5)*(s===1?.048:.17)+.014*Math.sin(y*.35+x*.007)
   if(s!==1){
    shade+=.015*Math.cos(x*.025-y*.043)+.013*Math.sin(x*.05+y*.07)
    let roof=Math.max(0,Math.min(1,(170-y-x*.024+12*Math.cos(x*.006))/9))
@@ -39,9 +51,9 @@ function court({s,L,W,n}){
  c.strokeStyle=s===1?'#fff9eb':'#ffffffd9';c.lineWidth=.105
  c.textAlign='center';c.textBaseline='middle'
  if(s!==0){
-  c.save();c.scale(s===1?.071:.104,s===1?.071:.104)
+  c.save();c.scale(s===1?.060:.093,s===1?.060:.093)
   c.beginPath();c.arc(0,0,30,0,2*pi);c.fillStyle='#0e2150';c.fill();c.strokeStyle='#e2bb69';c.lineWidth=1.5;c.stroke()
-  c.fillStyle='#fcfcfb';c.font='italic 1000 32px Arial';c.fillText('PA',-1,0);c.restore()
+  c.fillStyle='#fcfcfb';c.font='italic 900 27px Arial';c.fillText('PA',-1,-3);c.font='bold 6px Arial';c.fillText('PRO ARENA',0,16);c.restore()
  }
  for(let d of [-1,1]){
  c.save();c.scale(d,1)
@@ -85,13 +97,14 @@ const turfGLSL=`
   float fineVariation=sin(metres.x*2.21+metres.y*.73)*sin(metres.y*1.73-metres.x*.41);
   vec3 grass=mix(grassA,grassB,.46+.22*fieldVariation);
   float mask=smoothstep(.015,.078,paint.g-max(paint.r,paint.b));
-  float stripe=.63+2.25*clamp(paint.g,0.,.23);
+  float stripe=.53+2.65*clamp(paint.g,0.,.23);
+  float mowing=.88+.19*smoothstep(.095,.18,paint.g);
   float worn=sin(metres.x*.29+2.*sin(metres.y*.26))*cos(metres.y*.51+.68*sin(metres.x*.44));
   float blade=texture2D(turfTexture,rotated*2.37+vec2(.71,.29)).g;
-  grass*=3.75*stripe*(.93+.16*fieldVariation+.057*fineVariation);
+  grass*=3.15*stripe*mowing*(.94+.23*fieldVariation+.080*fineVariation);
   grass=mix(grass,vec3(.087,.111,.044)*(stripe+.10),.10*smoothstep(.44,.93,worn));
-  grass*=.91+.38*blade;
-  return mix(paint,grass,.82*mask)*mix(.96+.10*clamp(grass.g*4.,0.,1.),1.,mask);
+  grass*=.87+.48*blade;
+  return mix(paint,grass,.87*mask)*mix(.96+.10*clamp(grass.g*4.,0.,1.),1.,mask);
  }
 `
 // Dimensions shared by the terraces and their surrounding arena shell.
@@ -143,7 +156,7 @@ export function createView(el,g,side=0,local=false){
   materialTextures.push(t);return t
  }
  let weave=bakedMaterial('weave',5,4), turf=null
- r.toneMapping=T.ACESFilmicToneMapping;r.toneMappingExposure=1.04
+ r.toneMapping=T.ACESFilmicToneMapping;r.toneMappingExposure=s===1?.98:1.04
  let surface=new T.MeshBasicMaterial({map:tex(c)})
  if(s!==1){
   turf=bakedMaterial('turf',2*mw,2*mh,true)
@@ -159,14 +172,15 @@ export function createView(el,g,side=0,local=false){
    `)
   }
  }
- if(s===1){surface=new T.MeshStandardMaterial({map:surface.map,roughness:.40,metalness:.018});surface.onBeforeCompile=shader=>{
+ if(s===1){surface=new T.MeshStandardMaterial({map:surface.map,roughness:.42,metalness:.012});surface.onBeforeCompile=shader=>{
   shader.vertexShader='varying vec3 courtPos;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\ncourtPos=(modelMatrix*vec4(position,1.)).xyz;')
   shader.fragmentShader='varying vec3 courtPos;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`vec3 refl=reflect(normalize(courtPos-cameraPosition),vec3(0.,1.,0.));
    vec2 spot=courtPos.xz+refl.xz*9.0/max(refl.y,.1);
    float broad=exp(-pow(abs(length(spot*vec2(.75,1.))-9.)/2.,2.));
    vec2 leds=mod(spot+1.8,3.6)-1.8;
    float glint=exp(-dot(leds,leds)*1.7);
-   outgoingLight+=vec3(.85,.91,1.)*(broad*(.030+glint*.16)+.024*glint);
+   float grazing=pow(1.-clamp(dot(normalize(cameraPosition-courtPos),vec3(0.,1.,0.)),0.,1.),2.);
+   outgoingLight+=vec3(.90,.93,1.)*(broad*(.012+glint*.09)+.010*glint)*(.25+.75*grazing);
    #include <opaque_fragment>`)
  }
  }
@@ -176,20 +190,20 @@ export function createView(el,g,side=0,local=false){
  r.shadowMap.enabled=true;r.shadowMap.type=T.PCFSoftShadowMap
  // Blue-hour match lighting. Keep direct illumination on the play area and
  // lower ambient light in the stands; the warm key and cool rim reveal form.
- scene.background=new T.Color('#081425');scene.fog=new T.FogExp2('#101c2d',s===0?.0026:.004)
- scene.add(new T.HemisphereLight(0xc3d9ff,0x454f46,.88))
- let sun=add(scene,new T.DirectionalLight(0xfff5e4,3.05),-12,26,14)
+ scene.background=new T.Color(s===1?'#101724':'#162738');scene.fog=new T.FogExp2('#202d3a',s===0?.0032:.0046)
+ scene.add(new T.HemisphereLight(0xd2e0eb,0x555245,1.05))
+ let sun=add(scene,new T.DirectionalLight(0xffecd4,s===1?2.25:2.65),-12,26,14)
  sun.castShadow=true;sun.shadow.mapSize.set(devicePixelRatio>1.6?1536:2048,devicePixelRatio>1.6?1536:2048)
  Object.assign(sun.shadow.camera,{left:full?-30:-24,right:full?30:24,top:full?25:23,bottom:full?-25:-23,near:.1,far:120});sun.shadow.camera.updateProjectionMatrix()
- sun.shadow.bias=-.00022;sun.shadow.normalBias=.017;sun.shadow.radius=3;scene.add(sun.target)
- add(scene,new T.DirectionalLight(0xb6d7ff,1.58),14,18,-20)
- add(scene,new T.DirectionalLight(0xe9e9ff,.60),-15,11,-14)
+ sun.shadow.bias=-.00022;sun.shadow.normalBias=.012;sun.shadow.radius=3;scene.add(sun.target)
+ add(scene,new T.DirectionalLight(0xc4dcff,1.05),14,18,-20)
+ add(scene,new T.DirectionalLight(0xe5ecff,.35),-15,11,-14)
  // Original luminous stadium boards: the surrounding architectural palette
  // stays dark so the field and fictional team kits remain legible.
  let ad=canvas(1024,64);ad.fillStyle='#0b1929';ad.fillRect(0,0,1024,64)
- ad.fillStyle='#42e1cf';ad.fillRect(0,0,1024,3);ad.fillRect(0,61,1024,3)
- ad.fillStyle='#102e45';for(let i=0;i<1024;i+=64)ad.fillRect(i,5,32,54)
- ad.fillStyle='#e5f9f7';ad.font='bold 28px Arial';ad.textAlign='center';ad.fillText('PRO ARENA    •    PLAY THE GAME    •    PRO ARENA',512,42)
+ ad.fillStyle='#5a7b96';ad.fillRect(0,0,1024,3);ad.fillRect(0,61,1024,3)
+ ad.fillStyle='#142638';for(let i=0;i<1024;i+=64)ad.fillRect(i,5,32,54)
+ ad.fillStyle='#cedbe3';ad.font='bold 27px Arial';ad.textAlign='center';ad.fillText('PRO ARENA    •    PLAY THE GAME    •    PRO ARENA',512,42)
  let board=new T.MeshBasicMaterial({map:tex(ad.canvas),toneMapped:false})
  const fanMaterial=new T.MeshStandardMaterial({color:0x162131,roughness:.94})
  const fixtures=[],clocks=[],seating=[],canopies=[]
@@ -220,18 +234,20 @@ export function createView(el,g,side=0,local=false){
     for(let q=-1;q<=1;q++)beam(lights,k++,point(u+q*.36-.14,roofY-.42,edge-.15),point(u+q*.36+.14,roofY-.42,edge-.15),.15,.16)
    }
    edgeMesh.count=j;group.add(metal,edgeMesh,lights)
-   const lightBar=new T.MeshBasicMaterial({color:0xcdeeff,toneMapped:false})
+   const lightBar=new T.MeshBasicMaterial({color:0xd3e3ec,toneMapped:false})
    const banks=new T.InstancedMesh(frame,lightBar,bays)
+   const columns=new T.InstancedMesh(frame,steel,bays)
    for(let q=0;q<bays;q++){
     const u=-span+(q+.5)*2*span/bays,pos=point(u,roofY-.55,edge-.10)
     pose.position.copy(pos);pose.rotation.set(0,0,0);pose.scale.set(axis?.15:2.1,.24,axis?2.1:.15);pose.updateMatrix();banks.setMatrixAt(q,pose.matrix)
+    beam(columns,q,point(u,0,back),point(u,roofY+1.7,back),.32,.32)
    }
-   group.add(banks)
+   columns.name='Stadium support columns';group.add(banks,columns)
    // Continuous illuminated concourse bands and concrete balcony edges.
    for(const t of [1,2]){
     const y=rise*t/3,dist=(axis?mw:mh)+run*t/3
     const pos=point(0,y+.12,dist)
-    box(group,'#142339',pos.x,pos.y,pos.z,axis?.22:2*span,.55,axis?2*span:.22)
+    box(group,'#202e3e',pos.x,pos.y,pos.z,axis?.26:2*span,.55,axis?2*span:.26)
     box(group,lightBar,pos.x,y+.43,pos.z,axis?.07:2*span,.065,axis?2*span:.07)
    }
    // Concourse behind pitch boards: continuous dark paving under the real seats.
@@ -303,10 +319,10 @@ export function createView(el,g,side=0,local=false){
  const shadowMat=new T.MeshBasicMaterial({color:0x001023,transparent:true,opacity:.35})
  let models=g.p.map((p,i)=>athlete(scene,p,i,s,weave,true))
  let contact=canvas(128,128),grad=contact.createRadialGradient(64,64,0,64,64,64)
- grad.addColorStop(0,'rgba(4,9,17,.55)');grad.addColorStop(.45,'rgba(3,6,12,.21)');grad.addColorStop(1,'rgba(1,3,7,0)')
+ grad.addColorStop(0,'rgba(4,9,17,.64)');grad.addColorStop(.38,'rgba(3,6,12,.27)');grad.addColorStop(1,'rgba(1,3,7,0)')
  contact.fillStyle=grad;contact.fillRect(0,0,128,128)
  let ao=new T.MeshBasicMaterial({map:tex(contact.canvas),transparent:true,depthWrite:false})
- for(let model of models){let plane=add(model.root,new T.Mesh(new T.PlaneGeometry(1.15,1.48),ao),0,.013,0);plane.rotation.x=-pi/2}
+ for(let model of models){let plane=add(model.root,new T.Mesh(new T.PlaneGeometry(.98,1.14),ao),0,.013,0);plane.rotation.x=-pi/2}
  let ball=orb(scene,s===1?'#ed6e18':s===2?'#8f4124':'white',0,0,0,s===2?.31:.215,.21,.21),shadow=orb(scene,shadowMat,0,.03,0,.26,.018,.22)
  if(s===0){
   // A stitched, generic 32-panel football. Use the mathematical truncated
@@ -597,7 +613,7 @@ function terraces(scene,sections,add,L,W,full=false,sport=0){
    for(let j=0;j<count;j++){
     const x=data.p[j*3]*.0001,y=data.p[j*3+1]*.0001,z=data.p[j*3+2]*.0001
     verts.push(x,y,z)
-    if(isHead)part.push(y>1.772?2:1,0)
+    if(isHead)part.push(y>1.735+Math.max(0,z)*.36?2:1,0)
     else{const tone=data.c[j],b=data.b[j],w=data.w[j]/255,signJoint=k=>k>=3&&k<=5?-1:k>=9&&k<=11?1:0
      part.push(tone===0?1:tone>=4?3:0,signJoint(b>>4)*(1-w)+signJoint(b&15)*w)}
    }
@@ -615,6 +631,7 @@ function terraces(scene,sections,add,L,W,full=false,sport=0){
    float response=smoothstep(.40,.92,fract(seed*7.31));
    float stand=smoothstep(.78,.92,fract(seed*12.53)+cheer*response*.65+.035*sin(phase*.45));
    float up=smoothstep(.76,.99,seed+cheer*response*.70+.07*sin(phase*.45))*stand;
+   float clap=smoothstep(.35,.84,fract(seed*45.3))*(.28+cheer*.55);
    float sit=1.-stand;
    vec3 transformed=position;
    if(abs(part.y)>.01){
@@ -631,8 +648,9 @@ function terraces(scene,sections,add,L,W,full=false,sport=0){
    transformed.z+=sit*(.39*thigh-.03*shin);
    if(abs(part.y)>.01){
     float forearm=clamp((1.24-position.y)/.40,0.,1.);
-    transformed.z+=sit*.13*forearm;
-    transformed.y+=sit*.035*forearm;
+    transformed.z+=sit*.14*forearm+clap*.19*forearm;
+    transformed.y+=sit*.035*forearm+clap*.17*forearm;
+    transformed.x-=sign(part.y)*clap*(.06+.04*sin(phase*2.7))*forearm;
    }
    // Different upper-body widths, seated lean and head inclination; feet
    // remain at their seat/tread. No extra meshes or material draw calls.
@@ -645,11 +663,11 @@ function terraces(scene,sections,add,L,W,full=false,sport=0){
    transformed.y+=.014*sin(phase*2.)+up*.105*abs(sin(phase));
 
    if(part.x>.5)vColor.xyz=part.x<1.5?mix(vec3(.095,.042,.022),vec3(.80,.51,.34),fract(seed*9.)):part.x<2.5?mix(vec3(.023,.016,.012),vec3(.19,.13,.065),fract(seed*7.)):mix(vec3(.025,.034,.055),vec3(.15,.15,.14),fract(seed*17.));
-   else if(fract(seed*23.)>.67&&position.y>1.24&&position.y<1.34)vColor.xyz=mix(vColor.xyz,vec3(.73,.70,.63),.72);
+   else if(fract(seed*23.)>.67&&position.y>1.24&&position.y<1.29)vColor.xyz=mix(vColor.xyz,vec3(.54,.52,.48),.48);
    
   `)
  }
- const colors=[0x294979,0x9d233b,0xe0d7c7,0x293344,0x7190a0,0x883646,0xa47732,0x171c21,0x405f50,0x76737d,0x2b3b50,0x194f6c,0xcdbca0]
+ const colors=[0x304c70,0x853345,0xc5c0b4,0x293344,0x637782,0x693c45,0x987941,0x22252c,0x4f6056,0x666878,0x2b3b50,0x2b5267,0xb9ad99]
  const seatGeometry=new T.BoxGeometry(.49,.48,.095),seatMaterial=new T.MeshStandardMaterial({color:0x29455e,roughness:.77})
  const seatBaseGeo=new T.BoxGeometry(.49,.10,.45),concreteGeo=new T.BoxGeometry(1,1,1)
  const concreteMat=new T.MeshStandardMaterial({color:0x475568,roughness:.95})
@@ -723,6 +741,7 @@ function terraces(scene,sections,add,L,W,full=false,sport=0){
  let goals=0
  return (g,dt)=>{
   const total=g.score[0]+g.score[1]
-  clock.value+=dt;roar.value=total>goals?1:Math.max(0,roar.value-dt*.32);goals=total
+  const excitement=g.flight?.points ? .18 : 0;
+  clock.value+=dt;roar.value=total>goals?1:Math.max(excitement,roar.value-dt*.32);goals=total
  }
 }
