@@ -4,6 +4,10 @@ The release target is original game content and permitted redistribution of the 
 
 Approved inventory SHA-256 `b4726d0c0c37cb1a743443ec14af98e2568f380ffdcb3b55581066c06e8b1e67`
 
+## Match presentation overhaul (2026-12-28)
+
+Original runtime-only refinements: projected fictional shirt lettering, differentiated skin/hair/textile/helmet surface response, continuous procedural protective rails bound to the existing head, more varied body builds and ready poses, deterministic original parquet/turf grading, localized contact shading, structural support columns and crowd gestures. No additional assets, recordings, dependencies, motion clips, logos or real athlete images are included. The reviewed asset inventory is unchanged. Browser captures and performance review remain required; this is not photorealistic character art.
+
 ## Close cameras and seating proportions (2026-12-28)
 
 Original runtime camera composition, concrete treads, chair/aisle placement and spectator silhouette refinements. Uses the existing reviewed crowd geometry and materials, no new third-party assets, recordings or dependencies. Asset inventory unchanged. Browser comparison screenshots are required to review the seating and framing visually.
