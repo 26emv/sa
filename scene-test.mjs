@@ -7,7 +7,7 @@ import assert from 'node:assert/strict'
 let gpu=false,calls=0,grassChecks=0,lastCamera,lastScene
 const T={...Three,WebGLRenderer:class {
  shadowMap={};setPixelRatio(){} setSize(){} dispose(){}
- render(scene,camera){scene.updateMatrixWorld();camera.updateMatrixWorld();lastCamera=camera;lastScene=scene;let meshes=0;scene.traverse(o=>{if(o.isMesh)meshes++;assert(o.matrixWorld.elements.every(Number.isFinite))});assert(meshes>50);let crowds=0;scene.traverse(o=>{if(o.name==='Animated supporter section'){assert(o.isInstancedMesh&&o.count>50);crowds++}});assert.equal(crowds,12,'Every arena must have 3D animated audiences');let risers=0;scene.traverse(o=>{if(o.name==='Occluding stand backing')assert(!o.visible,'Seating backing must not obscure seated people');if(o.name==='Solid seating risers')risers++});assert.equal(risers,12);let rigs=0;scene.traverse(o=>{if(!o.isSkinnedMesh)return;rigs++;o.skeleton.update();assert(o.skeleton.bones.length===15);assert(o.geometry.attributes.position.count>1200);assert(o.skeleton.boneMatrices.every(Number.isFinite))});assert(rigs>=6);scene.traverse(o=>{if(o.name==='Close range grass'){assert(o.isInstancedMesh);assert([8000,16000].includes(o.count));assert.equal(o.geometry.attributes.position.count,18);assert(o.geometry.attributes.normal.array.every(Number.isFinite));assert(!o.frustumCulled);const shader={uniforms:{},vertexShader:'#include <begin_vertex>',fragmentShader:'#include <map_fragment>\n#include <normal_fragment_begin>'};o.material.onBeforeCompile(shader);assert(shader.vertexShader.includes('grassCentre')&&shader.fragmentShader.includes('paintedTurf'));grassChecks++}});calls++}
+ render(scene,camera){scene.updateMatrixWorld();camera.updateMatrixWorld();lastCamera=camera;lastScene=scene;let meshes=0;scene.traverse(o=>{if(o.isMesh)meshes++;assert(o.matrixWorld.elements.every(Number.isFinite))});assert(meshes>50);let columns=0;scene.traverse(o=>{if(o.name==='Stadium support columns'){assert(o.isInstancedMesh&&o.count>0);columns++}});assert.equal(columns,4);let crowds=0;scene.traverse(o=>{if(o.name==='Animated supporter section'){assert(o.isInstancedMesh&&o.count>50);crowds++}});assert.equal(crowds,12,'Every arena must have 3D animated audiences');let risers=0;scene.traverse(o=>{if(o.name==='Occluding stand backing')assert(!o.visible,'Seating backing must not obscure seated people');if(o.name==='Solid seating risers')risers++});assert.equal(risers,12);let rigs=0;scene.traverse(o=>{if(!o.isSkinnedMesh)return;rigs++;o.skeleton.update();assert(o.skeleton.bones.length===15);assert(o.geometry.attributes.position.count>1200);assert.equal(o.geometry.attributes.surfaceKind.count,o.geometry.attributes.position.count);assert(o.geometry.attributes.surfaceKind.array.every(n=>Number.isFinite(n)&&n>=0&&n<=5));assert(o.skeleton.boneMatrices.every(Number.isFinite))});assert(rigs>=6);scene.traverse(o=>{if(o.name==='Close range grass'){assert(o.isInstancedMesh);assert([8000,16000].includes(o.count));assert.equal(o.geometry.attributes.position.count,18);assert(o.geometry.attributes.normal.array.every(Number.isFinite));assert(!o.frustumCulled);const shader={uniforms:{},vertexShader:'#include <begin_vertex>',fragmentShader:'#include <map_fragment>\n#include <normal_fragment_begin>'};o.material.onBeforeCompile(shader);assert(shader.vertexShader.includes('grassCentre')&&shader.fragmentShader.includes('paintedTurf'));grassChecks++}});calls++}
 }}
 const createView=new Function('T','athlete','LOD',readFileSync('dist/view.js','utf8').replace(/^import .*\n/gm,'').replace('export function','function')+';return createView')(T,athlete,LOD)
 global.Image=class {};global.devicePixelRatio=1
@@ -229,3 +229,27 @@ for(const sport of [1,2]){
  rig.disposeDetail();rig.mesh.geometry.dispose()
 }
 console.log('Court contact and actual hand-relative ball placement verified')
+
+// The same skinned draw contains appropriate skin, hair and helmet surfaces,
+// and projected jersey lettering uses anatomical bind space at both LODs.
+for(const sport of [0,1,2]){
+ const g=match(sport),rig=athlete(new Three.Scene(),g.p[0],0,sport,null,true)
+ for(const high of [false,true]){
+  rig.setDetail(high)
+  const attrs=rig.mesh.geometry.attributes,kinds=attrs.surfaceKind.array
+  assert.equal(kinds.length,attrs.position.count)
+  assert(kinds.some(k=>k>1&&k<3),'Scalp region must be represented')
+  if(sport===2){
+   assert(kinds.some(k=>k===4)&&kinds.some(k=>k===5),'Helmet shell and continuous hardware have separate responses')
+   assert(kinds.filter(k=>k===5).length<4500,'Protective hardware retains a bounded vertex count')
+  }
+ }
+ const shader={uniforms:{},vertexShader:'#include <begin_vertex>',fragmentShader:'#include <color_fragment>\n#include <roughnessmap_fragment>\n#include <normal_fragment_maps>'}
+ rig.mesh.material.onBeforeCompile(shader)
+ assert(shader.vertexShader.includes('vSurface')&&shader.fragmentShader.includes('numberUV')&&shader.fragmentShader.includes('detailFade'))
+ g.ready=0;g.wait=0
+ for(let n=0;n<60;n++)rig.animate(g,1/60)
+ assert(rig.mesh.skeleton.bones[0].position.y<.95,'Ready stance retains flexed hips')
+ rig.disposeDetail();rig.mesh.geometry.dispose()
+}
+console.log('Anatomical surface regions, helmet hardware, projected jersey lettering and ready poses verified')
