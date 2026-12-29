@@ -4,10 +4,10 @@ import * as Three from './dist/assets/three.module.min.js'
 import {match,step} from './dist/engine.js'
 import {readFileSync} from 'node:fs'
 import assert from 'node:assert/strict'
-let gpu=false,calls=0,grassChecks=0
+let gpu=false,calls=0,grassChecks=0,lastCamera,lastScene
 const T={...Three,WebGLRenderer:class {
  shadowMap={};setPixelRatio(){} setSize(){} dispose(){}
- render(scene,camera){scene.updateMatrixWorld();camera.updateMatrixWorld();let meshes=0;scene.traverse(o=>{if(o.isMesh)meshes++;assert(o.matrixWorld.elements.every(Number.isFinite))});assert(meshes>50);let crowds=0;scene.traverse(o=>{if(o.name==='Animated supporter section'){assert(o.isInstancedMesh&&o.count>50);crowds++}});assert.equal(crowds,12,'Every arena must have 3D animated audiences');let risers=0;scene.traverse(o=>{if(o.name==='Occluding stand backing')assert(!o.visible,'Seating backing must not obscure seated people');if(o.name==='Solid seating risers')risers++});assert.equal(risers,12);let rigs=0;scene.traverse(o=>{if(!o.isSkinnedMesh)return;rigs++;o.skeleton.update();assert(o.skeleton.bones.length===15);assert(o.geometry.attributes.position.count>1200);assert(o.skeleton.boneMatrices.every(Number.isFinite))});assert(rigs>=6);scene.traverse(o=>{if(o.name==='Close range grass'){assert(o.isInstancedMesh);assert([8000,16000].includes(o.count));assert.equal(o.geometry.attributes.position.count,18);assert(o.geometry.attributes.normal.array.every(Number.isFinite));assert(!o.frustumCulled);const shader={uniforms:{},vertexShader:'#include <begin_vertex>',fragmentShader:'#include <map_fragment>\n#include <normal_fragment_begin>'};o.material.onBeforeCompile(shader);assert(shader.vertexShader.includes('grassCentre')&&shader.fragmentShader.includes('paintedTurf'));grassChecks++}});calls++}
+ render(scene,camera){scene.updateMatrixWorld();camera.updateMatrixWorld();lastCamera=camera;lastScene=scene;let meshes=0;scene.traverse(o=>{if(o.isMesh)meshes++;assert(o.matrixWorld.elements.every(Number.isFinite))});assert(meshes>50);let crowds=0;scene.traverse(o=>{if(o.name==='Animated supporter section'){assert(o.isInstancedMesh&&o.count>50);crowds++}});assert.equal(crowds,12,'Every arena must have 3D animated audiences');let risers=0;scene.traverse(o=>{if(o.name==='Occluding stand backing')assert(!o.visible,'Seating backing must not obscure seated people');if(o.name==='Solid seating risers')risers++});assert.equal(risers,12);let rigs=0;scene.traverse(o=>{if(!o.isSkinnedMesh)return;rigs++;o.skeleton.update();assert(o.skeleton.bones.length===15);assert(o.geometry.attributes.position.count>1200);assert(o.skeleton.boneMatrices.every(Number.isFinite))});assert(rigs>=6);scene.traverse(o=>{if(o.name==='Close range grass'){assert(o.isInstancedMesh);assert([8000,16000].includes(o.count));assert.equal(o.geometry.attributes.position.count,18);assert(o.geometry.attributes.normal.array.every(Number.isFinite));assert(!o.frustumCulled);const shader={uniforms:{},vertexShader:'#include <begin_vertex>',fragmentShader:'#include <map_fragment>\n#include <normal_fragment_begin>'};o.material.onBeforeCompile(shader);assert(shader.vertexShader.includes('grassCentre')&&shader.fragmentShader.includes('paintedTurf'));grassChecks++}});calls++}
 }}
 const createView=new Function('T','athlete','LOD',readFileSync('dist/view.js','utf8').replace(/^import .*\n/gm,'').replace('export function','function')+';return createView')(T,athlete,LOD)
 global.Image=class {};global.devicePixelRatio=1
@@ -28,6 +28,63 @@ for(let s of [1,2])for(let side of [0,1]){
  v.dispose()
 }
 console.log('Baseline and quarterback camera controls verified on both teams')
+// Deterministic rendered camera fixtures: both control sides, orientation,
+// possession changes, nearby loose/airborne ball, distant action and portrait.
+function framed(x,y,z,margin=.94){
+ const ndc=new Three.Vector3(x,y,z).project(lastCamera)
+ assert(Math.abs(ndc.x)<margin&&Math.abs(ndc.y)<margin&&ndc.z>-1&&ndc.z<1,
+  'Close framing clipped '+[x,y,z]+' projected '+ndc.toArray())
+}
+const matrix=new Three.Matrix4(),vpos=new Three.Vector3(),vscale=new Three.Vector3(),quat=new Three.Quaternion()
+function instance(mesh,i){mesh.getMatrixAt(i,matrix);matrix.decompose(vpos,quat,vscale);return {p:vpos.clone(),s:vscale.clone()}}
+for(const sport of [1,2])for(const side of [0,1]){
+ const g=match(sport),el={clientWidth:1280,clientHeight:720,replaceChildren(){}}
+ g.wait=1;g.ready=0
+ const active=g.a[side],other=g.a[1-side],next=active+1
+ Object.assign(g.p[active],{x:-3,z:1});Object.assign(g.p[other],{x:1,z:2})
+ Object.assign(g.p[next],{x:4,z:-2})
+ g.o=active;g.team=side
+ const view=createView(el,g,side)
+ assert.equal(view.camera(),'Broadcast');assert.equal(view.camera(),'Close')
+ assert.deepEqual(view.orient({x:1,z:-1}),{x:1,z:-1})
+ view.draw(g);framed(-3,.08,1);framed(-3,2.05,1);framed(1,2.05,2)
+ if(side===0){
+  let sections=0,chairs=0,stairs=0
+  lastScene.traverse(o=>{
+   if(o.name==='Solid seating risers'){
+    sections++;assert.equal(o.count,6)
+    const a=instance(o,0),b=instance(o,1),depth=Math.hypot(a.p.x-b.p.x,a.p.z-b.p.z)
+    const rise=b.p.y+b.s.y/2-a.p.y-a.s.y/2
+    assert(depth>=.97&&depth<=1.05);assert(rise>=.43&&rise<=.49)
+    assert(Math.atan2(rise,depth)<Math.PI/6)
+   }
+   if(o.name==='Spectator chairs'){
+    chairs++;const first=instance(o,0);let gap=false
+    for(let j=1;j<o.count;j++){
+     const a=instance(o,j-1),b=instance(o,j)
+     if(Math.abs(a.p.y-first.p.y)<.01&&Math.abs(b.p.y-first.p.y)<.01&&a.p.distanceTo(b.p)>1.9)gap=true
+    }
+    assert(gap,'Two seat columns must form open aisles')
+   }
+   if(o.name==='Aisle half steps'){stairs++;assert(o.count>0);assert(instance(o,0).s.y<=.25)}
+  })
+  assert.equal(sections,12);assert.equal(chairs,12);assert.equal(stairs,12)
+ }
+ // Opponent possession + switch to a defender; then a nearby loose ball.
+ g.team=1-side;g.o=other;g.a[side]=next
+ el.clientWidth=390;el.clientHeight=844
+ view.draw(g);framed(4,.08,-2);framed(4,2.05,-2);framed(1,2.05,2)
+ g.o=-1;g.loose=true;g.flight=null;Object.assign(g.ball,{x:1,z:-1,y:.15})
+ view.draw(g);framed(4,2.05,-2);framed(1,.15,-1)
+ g.loose=false;g.flight={target:next};Object.assign(g.ball,{x:2,z:0,y:3})
+ view.draw(g);framed(4,.08,-2);framed(2,3,0)
+ // A ball at the opposite end must not displace the controlled athlete.
+ g.flight=null;Object.assign(g.ball,{x:-g.L+1,z:g.W-1,y:.15})
+ view.draw(g);framed(4,.08,-2);framed(4,2.05,-2)
+ assert.equal(view.camera(),'Wide');view.dispose()
+}
+console.log('Close camera projection and seating dimensions/aisles verified for basketball and gridiron')
+
 const soccer=match(0),broadcast=createView({clientWidth:1280,clientHeight:720,replaceChildren(){}},soccer)
 for(const angle of ['Pitchside','Wide','End line','Tactical','Player close','Broadcast']){
  assert.equal(broadcast.camera(),angle)
