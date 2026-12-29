@@ -7,7 +7,7 @@ import assert from 'node:assert/strict'
 let gpu=false,calls=0,grassChecks=0,lastCamera,lastScene
 const T={...Three,WebGLRenderer:class {
  shadowMap={};setPixelRatio(){} setSize(){} dispose(){}
- render(scene,camera){scene.updateMatrixWorld();camera.updateMatrixWorld();lastCamera=camera;lastScene=scene;let meshes=0;scene.traverse(o=>{if(o.isMesh)meshes++;assert(o.matrixWorld.elements.every(Number.isFinite))});assert(meshes>50);let columns=0;scene.traverse(o=>{if(o.name==='Stadium support columns'){assert(o.isInstancedMesh&&o.count>0);columns++}});assert.equal(columns,4);let crowds=0;scene.traverse(o=>{if(o.name==='Animated supporter section'){assert(o.isInstancedMesh&&o.count>50);crowds++}});assert.equal(crowds,12,'Every arena must have 3D animated audiences');let risers=0;scene.traverse(o=>{if(o.name==='Occluding stand backing')assert(!o.visible,'Seating backing must not obscure seated people');if(o.name==='Solid seating risers')risers++});assert.equal(risers,12);let rigs=0;scene.traverse(o=>{if(!o.isSkinnedMesh)return;rigs++;o.skeleton.update();assert(o.skeleton.bones.length===15);assert(o.geometry.attributes.position.count>1200);assert.equal(o.geometry.attributes.surfaceKind.count,o.geometry.attributes.position.count);assert(o.geometry.attributes.surfaceKind.array.every(n=>Number.isFinite(n)&&n>=0&&n<=5));assert(o.skeleton.boneMatrices.every(Number.isFinite))});assert(rigs>=6);scene.traverse(o=>{if(o.name==='Close range grass'){assert(o.isInstancedMesh);assert([8000,16000].includes(o.count));assert.equal(o.geometry.attributes.position.count,18);assert(o.geometry.attributes.normal.array.every(Number.isFinite));assert(!o.frustumCulled);const shader={uniforms:{},vertexShader:'#include <begin_vertex>',fragmentShader:'#include <map_fragment>\n#include <normal_fragment_begin>'};o.material.onBeforeCompile(shader);assert(shader.vertexShader.includes('grassCentre')&&shader.fragmentShader.includes('paintedTurf'));grassChecks++}});calls++}
+ render(scene,camera){scene.updateMatrixWorld();camera.updateMatrixWorld();lastCamera=camera;lastScene=scene;let meshes=0;scene.traverse(o=>{if(o.isMesh)meshes++;assert(o.matrixWorld.elements.every(Number.isFinite))});assert(meshes>50);let columns=0;scene.traverse(o=>{if(o.name==='Stadium support columns'){assert(o.isInstancedMesh&&o.count>0);columns++}});assert.equal(columns,4);let glazing=0,technical=0,continuous=0;scene.traverse(o=>{if(o.name==='Club level glazing'){assert(o.isInstancedMesh&&o.count>3&&o.instanceColor);glazing++}if(o.name==='Technical area seats'){assert(o.isInstancedMesh&&o.count>=24);technical++}if(o.name==='Continuous aisle handrails'){assert(o.isInstancedMesh&&o.count>0);continuous++}});assert.equal(glazing,4);assert.equal(technical,2);assert.equal(continuous,12);let crowds=0;scene.traverse(o=>{if(o.name==='Animated supporter section'){assert(o.isInstancedMesh&&o.count>50);crowds++}});assert.equal(crowds,12,'Every arena must have 3D animated audiences');let risers=0;scene.traverse(o=>{if(o.name==='Occluding stand backing')assert(!o.visible,'Seating backing must not obscure seated people');if(o.name==='Solid seating risers')risers++});assert.equal(risers,12);let rigs=0;scene.traverse(o=>{if(!o.isSkinnedMesh)return;rigs++;o.skeleton.update();assert(o.skeleton.bones.length===15);assert(o.geometry.attributes.position.count>1200);assert.equal(o.geometry.attributes.surfaceKind.count,o.geometry.attributes.position.count);assert(o.geometry.attributes.surfaceKind.array.every(n=>Number.isFinite(n)&&n>=0&&n<=5));assert(o.skeleton.boneMatrices.every(Number.isFinite))});assert(rigs>=6);scene.traverse(o=>{if(o.name==='Close range grass'){assert(o.isInstancedMesh);assert([8000,16000].includes(o.count));assert.equal(o.geometry.attributes.position.count,18);assert(o.geometry.attributes.normal.array.every(Number.isFinite));assert(!o.frustumCulled);const shader={uniforms:{},vertexShader:'#include <begin_vertex>',fragmentShader:'#include <map_fragment>\n#include <normal_fragment_begin>'};o.material.onBeforeCompile(shader);assert(shader.vertexShader.includes('grassCentre')&&shader.fragmentShader.includes('paintedTurf'));grassChecks++}});calls++}
 }}
 const createView=new Function('T','athlete','LOD',readFileSync('dist/view.js','utf8').replace(/^import .*\n/gm,'').replace('export function','function')+';return createView')(T,athlete,LOD)
 global.Image=class {};global.devicePixelRatio=1
@@ -49,12 +49,12 @@ for(const sport of [1,2])for(const side of [0,1]){
  assert.deepEqual(view.orient({x:1,z:-1}),{x:1,z:-1})
  view.draw(g);framed(-3,.08,1);framed(-3,2.05,1);framed(1,2.05,2)
  if(side===0){
-  let sections=0,chairs=0,stairs=0
+  let sections=0,chairs=0,stairs=0,rails=0,levels=[]
   lastScene.traverse(o=>{
    if(o.name==='Solid seating risers'){
     sections++;assert.equal(o.count,6)
     const a=instance(o,0),b=instance(o,1),depth=Math.hypot(a.p.x-b.p.x,a.p.z-b.p.z)
-    const rise=b.p.y+b.s.y/2-a.p.y-a.s.y/2
+    const rise=b.p.y+b.s.y/2-a.p.y-a.s.y/2;levels.push(a.p.y+a.s.y/2)
     assert(depth>=.97&&depth<=1.05);assert(rise>=.43&&rise<=.49)
     assert(Math.atan2(rise,depth)<Math.PI/6)
    }
@@ -67,8 +67,13 @@ for(const sport of [1,2])for(const side of [0,1]){
     assert(gap,'Two seat columns must form open aisles')
    }
    if(o.name==='Aisle half steps'){stairs++;assert(o.count>0);assert(instance(o,0).s.y<=.25)}
+   if(o.name==='Continuous aisle handrails'){rails++;assert(instance(o,0).s.y>.79);assert(instance(o,1).s.y>1);}
+
   })
-  assert.equal(sections,12);assert.equal(chairs,12);assert.equal(stairs,12)
+  assert.equal(sections,12);assert.equal(chairs,12);assert.equal(stairs,12);assert.equal(rails,12)
+  const heights=[...new Set(levels.map(h=>Math.round(h*100)/100))].sort((a,b)=>a-b)
+  assert.equal(heights.length,3);assert(heights[1]-heights[0]>4.3,'Club level has an independent clear height')
+  assert(heights[2]-heights[1]<2.5,'Upper tiers retain regular riser height')
  }
  // Opponent possession + switch to a defender; then a nearby loose ball.
  g.team=1-side;g.o=other;g.a[side]=next
@@ -253,3 +258,25 @@ for(const sport of [0,1,2]){
  rig.disposeDetail();rig.mesh.geometry.dispose()
 }
 console.log('Anatomical surface regions, helmet hardware, projected jersey lettering and ready poses verified')
+
+// Sport-specific silhouette deformations retain common skeletal topology and
+// never add individual equipment draw calls; football shoulders and basketball
+// shorts visibly differ from the underlying soccer uniform.
+for(const high of [false,true]){
+ const measurements=[]
+ for(const sport of [0,1,2]){
+  const g=match(sport),rig=athlete(new Three.Scene(),g.p[0],0,sport,null,true)
+  rig.setDetail(high);const {position,bodyPart}=rig.mesh.geometry.attributes
+  let shoulder=0,hem=1
+  for(let k=0;k<position.count;k++){
+   if(bodyPart.getX(k)<.5)continue
+   const y=position.getY(k),x=Math.abs(position.getX(k))
+   if(y>1.32&&y<1.54)shoulder=Math.max(shoulder,x)
+   if(y>.60&&y<.68&&x>.13)hem=Math.min(hem,y)
+  }
+  measurements.push({shoulder,hem});rig.disposeDetail();rig.mesh.geometry.dispose()
+ }
+ assert(measurements[2].shoulder>measurements[0].shoulder+.018,'Football shoulder pads widen the uniform silhouette')
+ assert(measurements[1].hem<.64,'Basketball shorts have a visibly extended hem')
+}
+console.log('Sport-specific shoulder and short silhouettes verified at both detail levels')

@@ -15,17 +15,17 @@ function uniform(i,n,s){
  const ctx=c.getContext('2d')
  ctx.fillStyle='white';ctx.fillRect(0,0,512,256)
  ctx.fillStyle='#000';ctx.textAlign='center';ctx.textBaseline='middle'
- ctx.font='700 82px Arial';ctx.fillText(n,384,122)
- ctx.font='bold 18px Arial';ctx.fillText(names[i%names.length],384,65)
- ctx.font='700 '+(s===0?28:59)+'px Arial';ctx.fillText(n,128,119)
- ctx.font='700 14px Arial';ctx.fillText('PRO ARENA',128,80)
+ ctx.font='900 '+(s===2?107:s===1?92:90)+'px Arial';ctx.fillText(n,384,132)
+ ctx.font='bold 21px Arial';ctx.fillText(names[i%names.length],384,55)
+ ctx.font='900 '+(s===0?31:s===2?96:75)+'px Arial';ctx.fillText(n,128,130)
+ ctx.font='700 15px Arial';ctx.fillText('PRO ARENA',128,62)
  ctx.fillRect(153,58,11,3);ctx.fillRect(153,63,8,3);ctx.fillRect(153,68,5,3)
  const t=new T.CanvasTexture(c);t.anisotropy=4;t.colorSpace=T.SRGBColorSpace;return t
 }
 // Cross-sections are specified in metres in the bind pose. Skin weights blend across joints.
 export function athlete(scene,p,i,s,weave=null,distanceLOD=false){
  const keeper=s===0&&p.keeper,football=s===2,hoops=s===1
- const kit=keeper?(p.team?'#ff9c19':'#00a88e'):!s?(p.team?'#ab263c':'#2165a9'):p.team?'#a92539':'#1f5192',trim=p.team?'#e8d8bb':'#dce5ec'
+ const kit=keeper?(p.team?'#ff9c19':'#00a88e'):!s?(p.team?'#b22c42':'#2169b4'):p.team?'#b72a42':'#205eb0',trim=p.team?'#f6e8d7':'#e8f3fb'
  const pants=!s&&!keeper?(p.team?'#762033':'#eff3ef'):hoops?kit:p.team?'#172442':'#f3f6ff',skin=['#ab6540','#80462b','#d19468','#603421','#cd8860','#82462f','#bf734e','#d69b76','#693621','#a05b38'][i%10]
  const hair=i%4===2?'#492d1d':'#201817',boot=['#f0f3f2','#ee5d16','#e2ff40','#151a27','#56e5f7'][i%5]
  const root=new T.Group();scene.add(root)
@@ -37,7 +37,7 @@ export function athlete(scene,p,i,s,weave=null,distanceLOD=false){
   rest.push(v);return bones.push(b)-1
  }
  const hip=bone(null,0,.96),spine=bone(hip,0,1.07),head=bone(spine,0,1.57),sides=[]
- const width=1,shoulder=.198
+ const shoulder=.198
  function blend(a,b,t){return [a,b,clamp(t)]}
  function loft(rows,col,bind,segments=16,style=''){
   const offset=positions.length/3,base=new T.Color()
@@ -156,8 +156,28 @@ export function athlete(scene,p,i,s,weave=null,distanceLOD=false){
   bodyStart=start
   for(let k=0;k<data.c.length;k++){
    let x=data.p[k*3]*.0001,y=data.p[k*3+1]*.0001,z=data.p[k*3+2]*.0001,tone=data.c[k]
-   if(football&&y>1.21){const pad=clamp((y-1.21)/.15)*(1-clamp((y-1.48)/.10));x*=1+pad*.22;z*=1+pad*.17}
-   if(hoops&&tone===2){const side=x<0?-1:1;x=side*.198+(x-side*.198)*.89;z*=.92}
+   // Tailor the same licensed topology to different sports. Leave joint
+   // centres and skin weights intact, and share the transform between LODs.
+   const side=x<0?-1:1,ax=abs(x)
+   if(football){
+    // Sculpt the protective shoulder yoke, upper chest and padded knees
+    // into the uniform rather than attaching separate rigid toys.
+    const yoke=clamp((y-1.26)/.11)*clamp((1.56-y)/.08)
+    const shoulderPad=yoke*clamp((ax-.09)/.12)
+    if(tone===1||tone===2||tone===3&&y>1.29){
+     x+=side*(.034*shoulderPad+.009*yoke*clamp(ax/.1))
+     z*=1+.18*yoke
+     y+=.025*shoulderPad
+    }
+    if(y>.48&&y<.98&&ax>.035){
+     const pad=clamp((y-.48)/.10)*clamp((.98-y)/.10)
+     x=side*.096+(x-side*.096)*(1+.18*pad);z+=.025*pad*clamp((z+.01)/.10)
+    }
+   }else if(hoops){
+    if(tone===2){x=side*.198+(x-side*.198)*.76;z*=.88}
+    // Relaxed, longer basketball shorts with a slight hem flare.
+    if(tone===4){const hem=clamp((.94-y)/.25);y-=.075*hem;x=side*.096+(x-side*.096)*(1+.12*hem);z*=1+.09*hem}
+   }
    positions.push(x,y,z);surfaces.push(0)
    const glove=keeper&&tone===0&&y<.925&&abs(x)>.13&&y>.68
    base.set(glove?trim:palette[tone])
@@ -210,7 +230,7 @@ export function athlete(scene,p,i,s,weave=null,distanceLOD=false){
  let atlas=uniform(i,keeper?1:shirtNumber,s)
  const material=new T.MeshStandardMaterial({vertexColors:true,roughness:.78,map:atlas,bumpMap:weave,bumpScale:weave?.0008:0})
  const clothClock={value:0},clothSpeed={value:0}
- material.customProgramCacheKey=()=> 'arena-match-tailored-v4-'+s
+ material.customProgramCacheKey=()=> 'arena-sport-specific-v5-'+s
  material.onBeforeCompile=shader=>{
   Object.assign(shader.uniforms,{clothClock,clothSpeed,kitColor:{value:new T.Color(kit)},trimColor:{value:new T.Color(trim)},shortsColor:{value:new T.Color(pants)},skinColor:{value:new T.Color(skin)},bootColor:{value:new T.Color(boot)},keeperKit:{value:keeper?1:0},redKit:{value:p.team?1:0},sportKind:{value:s}})
   shader.vertexShader='attribute float bodyPart,surfaceKind; varying float vBody,vSurface; varying vec3 vBind; uniform float clothClock, clothSpeed;\n'+shader.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
@@ -231,7 +251,9 @@ export function athlete(scene,p,i,s,weave=null,distanceLOD=false){
     skinRegion=0.;
     if(arm){
      pigment=skinColor;skinRegion=1.;
-     if(sportKind!=1.&&y>1.29){pigment=kitColor;textile=1.;skinRegion=0.;}
+     if(sportKind!=1.&&y>1.29){pigment=kitColor;textile=1.;skinRegion=0.;
+      if(sportKind==2.){float stripe=step(1.30,y)*step(y,1.323);pigment=mix(pigment,trimColor,stripe*.88);}
+     }
      else if(sportKind!=1.&&y>1.277){pigment=kitColor*.55;textile=1.;skinRegion=0.;}
      else if((keeperKit>.5||sportKind==2.)&&y<.925&&y>.68){pigment=trimColor;textile=1.;skinRegion=0.;}
     }else if(y>1.555){pigment=skinColor;skinRegion=1.;}
@@ -243,13 +265,37 @@ export function athlete(scene,p,i,s,weave=null,distanceLOD=false){
      pigment=mix(pigment,kitColor*.60,sidePanel*.72);
      float piping=1.-smoothstep(.002,.007,abs(ax-.151));
      pigment=mix(pigment,trimColor,.44*piping*smoothstep(1.05,1.12,y)*(1.-smoothstep(1.42,1.49,y)));
-     if(sportKind==2.&&y>1.405&&ax>.15)pigment=mix(kitColor,trimColor,.28);
-     if(sportKind==1.&&y>1.42&&ax>.145)pigment=mix(kitColor,trimColor,.30);
+     if(sportKind==2.){
+      float yoke=smoothstep(1.39,1.45,y)*smoothstep(.10,.17,ax);
+      pigment=mix(pigment,kitColor*.55,yoke*.72);
+      float accent=(1.-smoothstep(.005,.012,abs(y-1.414)))*smoothstep(.11,.17,ax);
+      pigment=mix(pigment,trimColor,accent*.72);
+     }
+     if(sportKind==1.){
+      // Genuine sleeveless top: exposed shoulder/neck and contrast binding.
+      float neckLine=1.505+.28*ax;
+      float armHole=1.414-.21*max(0.,ax-.14);
+      float neck=step(neckLine,y)*(1.-smoothstep(.065,.105,ax));
+      float hole=step(armHole,y)*smoothstep(.166,.212,ax);
+      float exposed=max(neck,hole);
+      float binding=max((1.-smoothstep(.004,.012,abs(y-neckLine)))*(1.-smoothstep(.065,.105,ax)),
+        (1.-smoothstep(.005,.013,abs(y-armHole)))*smoothstep(.166,.212,ax));
+      pigment=mix(mix(pigment,trimColor,binding*.85),skinColor,exposed);
+      skinRegion=exposed;textile=1.-exposed;
+     }
      if(y<1.001)pigment*=.68;
     }else if(y>(sportKind==1.?.62:sportKind==2.?.48:.686)){
      pigment=shortsColor;textile=1.;
      float edge=1.-smoothstep(.006,.013,abs(ax-.175));
      pigment=mix(pigment,kitColor,.80*edge);
+     if(sportKind==1.){
+      float hem=1.-smoothstep(.006,.015,abs(y-.624));
+      pigment=mix(pigment,trimColor,max(edge*.65,hem*.85));
+     }
+     if(sportKind==2.){
+      float panel=smoothstep(.13,.17,ax);
+      pigment=mix(pigment,kitColor,panel*.74);
+     }
     }else if(y>(sportKind==1.?.20:sportKind==2.?.45:.515)){pigment=skinColor;skinRegion=1.;}
     else if(y>(sportKind==1.?.17:.485)&&sportKind!=2.){pigment=trimColor;textile=1.;}
     else if(y>.132){pigment=sportKind==1.?trimColor:kitColor;textile=1.;}
@@ -289,7 +335,7 @@ export function athlete(scene,p,i,s,weave=null,distanceLOD=false){
    normal=normalize(normal+vec3(dFdx(relief),dFdy(relief),0.)*.65);
   `).replace('#include <emissivemap_fragment>',`
    #include <emissivemap_fragment>
-   totalEmissiveRadiance+=diffuseColor.rgb*vec3(.025,.014,.010)*skinRegion;
+   totalEmissiveRadiance+=diffuseColor.rgb*vec3(.045,.036,.030)*skinRegion;
   `);
 
  }
@@ -355,6 +401,10 @@ export function athlete(scene,p,i,s,weave=null,distanceLOD=false){
   const strideDistance=mix(MOTION.walk.distance,MOTION.run.distance,gaitBlend)
   phase+=dt*tau*clamp(speed/(s===0?strideDistance:1.65+speed*.256),0,s===0?3.1:2.61)
   const captured=capturedGait(phase,gaitBlend)
+  // Use the previously approved captured gait in all forward locomotion,
+  // but blend out for shuffling/backpedalling and sport-specific actions.
+  const alignment=v>.2?(sin(yaw)*q.vx+cos(yaw)*q.vz)/v:0
+  const forwardMotion=s===0?motionWeight:motionWeight*clamp((alignment-.40)/.50)*.72
   let stride=sin(phase),bounce=cos(2*phase)
   let release=clamp(q.kick/.32),swing=sin(PI*release),jump=hoops&&q.shot?swing*.35:0
   carry=mix(carry,has?1:0,damp(18));def=mix(def,attack?0:1,damp(8))
@@ -363,7 +413,7 @@ export function athlete(scene,p,i,s,weave=null,distanceLOD=false){
   const idle=(1-pace)*(1-set),readyAthlete=hoops||football?idle*(.48+.52*def):idle*.30
   let contest=hoops&&!attack&&Math.hypot(q.x-g.ball.x,q.z-g.ball.z)<2.25&&((g.p[g.o]?.charge||0)>.12||g.flight?.points)?1:0
   blocking=mix(blocking,contest,damp(19));let reach=clamp((q.catchTime||0)/.32)
-  let crouch=set*.24+def*(1-pace*.7)*.093+windup*.082+readyAthlete*.055
+  let crouch=set*.24+def*(1-pace*.7)*.093+windup*.082+readyAthlete*.040
   let hipY=s===0?.912-crouch*.35+captured[6]*motionWeight-.012*run:.946-crouch+pace*(.014+.032*bounce-.029*run)+.008*sin(clock*3.7)
   const goals=[]
   {
@@ -381,10 +431,18 @@ export function athlete(scene,p,i,s,weave=null,distanceLOD=false){
     const i=f.side===1?3:0,lead=.25+.08*gaitBlend
     const leadX=s===0?baseX:baseX+moveX*lead*.72,leadZ=s===0?lead:baseZ+moveZ*lead
     const foot=world(leadX,leadZ)
-    if(reset||speed<.32||!f.initialized||jump>.015){f.x=neutral.x;f.z=neutral.z;f.grounded=false;f.initialized=true}
+    if(reset||!f.initialized||jump>.015){f.x=neutral.x;f.z=neutral.z;f.grounded=false;f.initialized=true}
     let target,roll=0
     if(jump>.015){target={x:baseX,y:.088+jump+.03*sin(PI*release),z:baseZ+.035}}
-    else if(speed<.32||set){target={x:baseX,y:.088,z:baseZ}}
+    else if(speed<.32||set){
+     // Ease to a stable stance instead of teleporting the feet when input
+     // is released. Lift the recovering foot just enough to clear the floor.
+     const a=local(f.x,f.z),distance=Math.hypot(a.x-baseX,a.z-baseZ)
+     const blend=reset?1:damp(set?14:8)
+     const x=mix(a.x,baseX,blend),z=mix(a.z,baseZ,blend),next=world(x,z)
+     f.x=next.x;f.z=next.z;f.grounded=false
+     target={x,y:.088+Math.min(.065,distance*.19)*(set?0:1),z}
+    }
     else if(stance){
      if(!f.grounded){f.x=foot.x;f.z=foot.z}
      f.grounded=true
@@ -399,8 +457,8 @@ export function athlete(scene,p,i,s,weave=null,distanceLOD=false){
      const t=clamp((cycle-strideDuty)/(1-strideDuty)),u=t*t*(3-2*t)
      const back=local(f.x,f.z)
      target={x:mix(clamp(back.x,baseX-(s===0?.12:.27),baseX+(s===0?.12:.27)),leadX,u),z:mix(clamp(back.z,-.43,.35),leadZ,u),y:.088+sin(t*PI)*(.115+.13*run)}
-     if(s===0){
-      const seam=sin(t*PI),captureWeight=.75*motionWeight*clamp(seam*2)
+     if(forwardMotion>.001){
+      const seam=sin(t*PI),captureWeight=.75*forwardMotion*clamp(seam*2)
       target.x=mix(target.x,captured[i]+f.side*.045,captureWeight)
       target.z=mix(target.z,clamp(captured[i+2],-.44,.37),captureWeight)
       target.y=mix(target.y,.088+clamp(captured[i+1],0,.42),captureWeight)
@@ -419,8 +477,8 @@ export function athlete(scene,p,i,s,weave=null,distanceLOD=false){
    }
   }
   bones[hip].position.set(.026*stride*pace+idle*.016*sin(clock*1.6),hipY+jump,-readyAthlete*.022)
-  bones[hip].rotation.set(0,s===0?captured[8]*motionWeight:-stride*.14*pace,-lean*.21)
-  bones[spine].rotation.set(.055+.42*set+(s===0?captured[7]*motionWeight:.25*run+.1*pace)+crouch*1.6+.012*idle*sin(clock*2.8),(s===0?captured[9]*motionWeight:stride*.35*pace)+(football?.32*swing:0),-lean*.12+(q.bump||0))
+  bones[hip].rotation.set(0,s===0?captured[8]*motionWeight:mix(-stride*.14*pace,captured[8],forwardMotion),-lean*.21)
+  bones[spine].rotation.set(.055+.42*set+(s===0?captured[7]*motionWeight:mix(.25*run+.1*pace,captured[7],forwardMotion))+crouch*1.6+.012*idle*sin(clock*2.8),(s===0?captured[9]*motionWeight:mix(stride*.35*pace,captured[9],forwardMotion))+(football?.32*swing:0),-lean*.12+(q.bump||0))
   const lookBall=angle(Math.atan2(g.ball.x-q.x,g.ball.z-q.z)-yaw)
   const scan=!has?clamp(lookBall,-.62,.62)*(.65-.32*run):0
   bones[head].rotation.set(-.05-.21*run-.38*set-.07*pace,-stride*.12*pace+clamp(turn,-.5,.5)+scan,lean*.16)
@@ -432,6 +490,10 @@ export function athlete(scene,p,i,s,weave=null,distanceLOD=false){
    let pump=a*pace,arm=.06+pump*(.55+.5*run),fore=-.26-pace*(1.08+.22*a)-def*.29
    let spread=.14+.07*pace+def*(1-pace*.6)*.66+readyAthlete*.10
    arm-=readyAthlete*(.20+.045*sin(clock*1.8+side));fore-=readyAthlete*.33
+   if(s!==0&&forwardMotion>.001){
+    const channel=side===1?13:10,m=forwardMotion*.90
+    arm=mix(arm,captured[channel],m);fore=mix(fore,captured[channel+1],m);spread=mix(spread,captured[channel+2],m)
+   }
    if(football&&side===1){arm=mix(arm,-.36,carry);fore=mix(fore,-1.97,carry)}
    if(football&&side===-1){arm=mix(arm,-1.93,swing);fore=mix(fore,-.48,swing)}
    if(hoops&&side===1){const beat=abs(sin(g.tick*8));arm=mix(arm,-.21-.29*beat,carry);fore=mix(fore,-.36-.87*beat,carry)}

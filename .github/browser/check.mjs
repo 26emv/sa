@@ -208,6 +208,17 @@ async function cameraComparisons(){
     }
     await capture('wide-seating')
     await page.evaluate(()=>{
+      const {g,view}=window.comparison
+      view.camera();view.camera()
+      g.wait=1;g.o=0;g.a[0]=0
+      Object.assign(g.p[0],{x:0,z:-g.W+1.8})
+      Object.assign(g.p[g.n],{x:1.6,z:-g.W+2.8})
+      Object.assign(g.ball,{x:0,z:-g.W+1.8,y:.2})
+      view.camera();view.draw(g)
+    })
+    await page.evaluate(()=>window.comparison.view.draw(window.comparison.g))
+    await capture('sideline-architecture')
+    await page.evaluate(()=>{
       const {view,el}=window.comparison
       view.dispose();el.remove();delete window.comparison
     })

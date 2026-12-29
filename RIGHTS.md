@@ -4,6 +4,16 @@ The release target is original game content and permitted redistribution of the 
 
 Approved inventory SHA-256 `b4726d0c0c37cb1a743443ec14af98e2568f380ffdcb3b55581066c06e8b1e67`
 
+## Sport-specific arena and athlete presentation (2026-12-28)
+
+Original runtime-only tailoring of the approved anatomical meshes (basketball tank
+and shorts, football shoulder yoke and padding), jersey lettering, neutral match
+lighting, gradual stopped-foot recovery, and original arena club level, technical
+areas, spectator seating colors and continuous stair handrails. No new asset files,
+external artwork, recordings, motion clips, logos or dependencies. The asset inventory
+and mobile player-detail budgets are unchanged; actual browser captures and real-device
+performance review remain necessary.
+
 ## Match presentation overhaul (2026-12-28)
 
 Original runtime-only refinements: projected fictional shirt lettering, differentiated skin/hair/textile/helmet surface response, continuous procedural protective rails bound to the existing head, more varied body builds and ready poses, deterministic original parquet/turf grading, localized contact shading, structural support columns and crowd gestures. No additional assets, recordings, dependencies, motion clips, logos or real athlete images are included. The reviewed asset inventory is unchanged. Browser captures and performance review remain required; this is not photorealistic character art.
