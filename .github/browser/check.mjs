@@ -71,7 +71,7 @@ async function play(touch,flat){
     const before=await page.locator('#camera').innerText()
     await page.waitForFunction(n=>window.decodedClips>=n,[4,6,7][i])
     if(!i&&!flat){
-      assert(await page.evaluate(()=>['player-body.js','player-lod.js'].every(name=>performance.getEntriesByType('resource').some(r=>r.name.endsWith('/assets/'+name)))),'Reviewed full and distance meshes must load locally')
+      assert(await page.evaluate(()=>['player-body.js','player-lod.js'].every(name=>performance.getEntriesByType('resource').some(r=>new URL(r.name).pathname.endsWith('/assets/'+name)))),'Reviewed full and distance meshes must load locally')
       if(process.env.SHOTS)await page.screenshot({path:process.env.SHOTS+'/Soccer-broadcast'+(touch?'-touch':'')+'.jpg'})
     }
     if(touch){
@@ -109,11 +109,25 @@ async function play(touch,flat){
       await page.waitForTimeout(850)
       if(process.env.SHOTS)await page.screenshot({path:process.env.SHOTS+'/Soccer-player-close.jpg'})
     }
-    if(i>0&&!flat&&!touch){
+    if(i>0&&!flat){
       await press(page.locator('#camera'))
       assert.equal(await page.locator('#camera').innerText(),'Close')
       await page.waitForTimeout(700)
-      if(process.env.SHOTS)await page.screenshot({path:process.env.SHOTS+'/'+sport+'-close.jpg'})
+      if(process.env.SHOTS)await page.screenshot({path:process.env.SHOTS+'/'+sport+'-close'+(touch?'-touch':'')+'.jpg'})
+      // Exercise close camera under actual input, not just the opening pose.
+      if(touch){
+        const stick=await page.locator('#stick').boundingBox()
+        await page.mouse.move(stick.x+stick.width*.75,stick.y+stick.height*.45)
+        await page.mouse.down()
+        try{await page.waitForTimeout(450)}finally{await page.mouse.up()}
+        await press(page.locator('#secondary'))
+      }else{
+        await page.keyboard.down('d')
+        try{await page.waitForTimeout(450);await page.keyboard.press('x')}finally{await page.keyboard.up('d')}
+      }
+      await page.waitForTimeout(450)
+      assert.equal(await page.locator('#camera').innerText(),'Close')
+      if(process.env.SHOTS)await page.screenshot({path:process.env.SHOTS+'/'+sport+'-close-action'+(touch?'-touch':'')+'.jpg'})
     }
     await press(page.locator('#pause'))
     await press(button(page,'Resume'))
@@ -143,6 +157,102 @@ async function play(touch,flat){
   }
   await page.close()
 }
+// Identical, reproducible engine-state fixtures through the real WebGL view.
+// Unlike the UI play test these fixtures guarantee a turnover and loose ball,
+// with a matching wide composition to review row proportions and aisles.
+async function cameraComparisons(){
+  let page=await pageFor(false,false)
+  for(const [sport,name] of [[1,'Basketball'],[2,'Gridiron']]){
+    await page.setViewportSize({width:960,height:540})
+    await page.evaluate(async sport=>{
+      const {createView}=await import(new URL('view.js',location.href))
+      const {match}=await import(new URL('engine.js',location.href))
+      const g=match(sport),el=document.createElement('div')
+      el.id='camera-comparison';el.style.cssText='position:fixed;inset:0;z-index:9999;background:#081425'
+      document.body.append(el)
+      g.wait=1;g.ready=0
+      Object.assign(g.p[0],{x:-3,z:1});Object.assign(g.p[g.n],{x:1,z:2})
+      Object.assign(g.p[1],{x:4,z:-2});g.o=0
+      const view=createView(el,g,0)
+      view.camera();view.camera()
+      window.comparison={g,view,el}
+      view.draw(g)
+    },sport)
+    await page.waitForTimeout(300)
+    await page.evaluate(()=>window.comparison.view.draw(window.comparison.g))
+    const capture=async label=>{
+      if(process.env.SHOTS)await page.locator('#camera-comparison').screenshot({path:process.env.SHOTS+'/'+name+'-fixture-'+label+'.jpg'})
+    }
+    await capture('possession')
+    await page.evaluate(()=>{
+      const {g,view}=window.comparison
+      g.team=1;g.o=g.n;g.a[0]=1
+      view.draw(g)
+    })
+    await capture('defender')
+    await page.setViewportSize({width:390,height:844})
+    await page.evaluate(()=>{
+      const {g,view}=window.comparison
+      g.o=-1;g.loose=true;Object.assign(g.ball,{x:1,z:-1,y:.15})
+      view.draw(g)
+    })
+    await capture('portrait-loose')
+    await page.setViewportSize({width:960,height:540})
+    await page.evaluate(()=>{
+      const {g,view}=window.comparison
+      view.camera();view.draw(g)
+    })
+    for(let i=0;i<7;i++){
+      await page.waitForTimeout(75)
+      await page.evaluate(()=>window.comparison.view.draw(window.comparison.g))
+    }
+    await capture('wide-seating')
+    await page.evaluate(()=>{
+      const {g,view}=window.comparison
+      view.camera();view.camera()
+      g.wait=1;g.o=0;g.a[0]=0
+      Object.assign(g.p[0],{x:0,z:-g.W+1.8})
+      Object.assign(g.p[g.n],{x:1.6,z:-g.W+2.8})
+      Object.assign(g.ball,{x:0,z:-g.W+1.8,y:.2})
+      view.camera();view.draw(g)
+    })
+    await page.evaluate(()=>window.comparison.view.draw(window.comparison.g))
+    await capture('sideline-architecture')
+    await page.evaluate(()=>{
+      const {view,el}=window.comparison
+      view.dispose();el.remove();delete window.comparison
+    })
+    assert.deepEqual(errors,[])
+  }
+  // Reproducible two-player contact at the regulation visual separation.
+  // Give the heavier full-stadium soccer scene a fresh WebGL page so retired
+  // basketball/gridiron contexts cannot delay its software-GPU capture.
+  await page.close();page=await pageFor(false,false)
+  await page.evaluate(async ()=>{
+    const {createView}=await import(new URL('view.js',location.href))
+    const {match}=await import(new URL('engine.js',location.href))
+    const g=match(0),el=document.createElement('div')
+    el.id='camera-comparison';el.style.cssText='position:fixed;inset:0;z-index:9999;background:#081425'
+    document.body.append(el)
+    Object.assign(g.p[0],{x:0,z:0,dir:0,vx:0,vz:0})
+    Object.assign(g.p[g.n],{x:0,z:.63,dir:Math.PI,vx:0,vz:0})
+    g.o=0;g.team=0;g.wait=0;g.ready=0;Object.assign(g.ball,{x:0,z:.28,y:.11})
+    const view=createView(el,g,0)
+    for(let i=0;i<5;i++)view.camera()
+    window.comparison={g,view,el};view.draw(g)
+  })
+  for(let i=0;i<10;i++){
+    await page.waitForTimeout(65)
+    await page.evaluate(()=>window.comparison.view.draw(window.comparison.g))
+  }
+  // The fixed fixture spans the whole viewport. Avoid a redundant locator
+  // scroll/stability wait on a busy software WebGL renderer.
+  if(process.env.SHOTS)await page.screenshot({path:process.env.SHOTS+'/Soccer-fixture-shield-contact.jpg',timeout:60000})
+  await page.evaluate(()=>{const {view,el}=window.comparison;view.dispose();el.remove();delete window.comparison})
+  assert.deepEqual(errors,[])
+  await page.close()
+  console.log('Deterministic close possession, defender, portrait loose-ball and wide seating captures passed')
+}
 async function online(){
   // Two isolated browser profiles. Disallow local channels to require actual WebRTC.
   const host=await pageFor(false,true),guest=await pageFor(true,true)
@@ -168,7 +278,7 @@ try{
   else{
     await play(false,false)
     await play(true,true)
-    if(process.argv.includes('--full'))await play(true,false)
+    if(process.argv.includes('--full')){await play(true,false);if(process.env.SHOTS)await cameraComparisons()}
   }
   assert.deepEqual(errors,[])
 }finally{

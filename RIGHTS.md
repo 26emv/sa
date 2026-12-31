@@ -2,7 +2,44 @@
 
 The release target is original game content and permitted redistribution of the listed third-party files. A match against this inventory verifies bytes. It cannot decide ownership, similarity, trademark clearance, consent or whether an image resembles a real person. “Project” is a provenance category for this build. It makes no claim of exclusive copyright in generated images.
 
-Approved inventory SHA-256 `b4726d0c0c37cb1a743443ec14af98e2568f380ffdcb3b55581066c06e8b1e67`
+Approved inventory SHA-256 `d5631d17d8c1e0703a592ce865729caae9b5eae929d9d63aa74c07699e04b949`
+
+## Distance-mesh skinning repair (2026-12-31)
+
+Reviewed the locally regenerated Blender 4.3.2 export and its neutral Cycles
+preview. The sole changed inventory entry is `player-lod.js`, a derivative of
+the exact previously approved CC0 head and body files; no new source, license,
+or third-party art. Previous SHA-256 `d228000bf1ae2fa21cc400f3f3a0fc12fbd59eee601eaf3aaefee0d4452e70e1`;
+reviewed replacement `5b98c0abb720f7cbf97c2dc5092e15db94c17fc9b714cea9482a93b216016184`.
+Both levels retain byte-identical vertex coordinate arrays and triangle indices
+(match body 1,554 vertices/3,048 triangles; crowd body 193/365; heads unchanged
+in vertex and face counts). Topology-preserved vertex-group transfer replaces
+global nearest-coordinate skin and palette lookup. Match rig no longer
+introduces unrelated joint edges; both reduced bodies have zero arm-to-leg faces.
+The final recipe reproduced the exact reviewed replacement bytes locally.
+Actual skinned pose regressions and browser screenshots are required for
+runtime review. Original render-only close soccer shielding and crowd seated
+arm/leg pose refinements use the same assets and do not change engine state.
+Physical-mobile FPS remains unverified.
+
+## Sport-specific arena and athlete presentation (2026-12-28)
+
+Original runtime-only tailoring of the approved anatomical meshes (basketball tank
+and shorts, football shoulder yoke and padding), jersey lettering, neutral match
+lighting, gradual stopped-foot recovery, and original arena club level, technical
+areas, spectator seating colors and continuous stair handrails. Static architectural
+boxes share instanced materials and retain their authored colors. No new asset files,
+external artwork, recordings, motion clips, logos or dependencies. The asset inventory
+and mobile player-detail budgets are unchanged; actual browser captures and real-device
+performance review remain necessary.
+
+## Match presentation overhaul (2026-12-28)
+
+Original runtime-only refinements: projected fictional shirt lettering, differentiated skin/hair/textile/helmet surface response, continuous procedural protective rails bound to the existing head, more varied body builds and ready poses, deterministic original parquet/turf grading, localized contact shading, structural support columns and crowd gestures. No additional assets, recordings, dependencies, motion clips, logos or real athlete images are included. The reviewed asset inventory is unchanged. Browser captures and performance review remain required; this is not photorealistic character art.
+
+## Close cameras and seating proportions (2026-12-28)
+
+Original runtime camera composition, concrete treads, chair/aisle placement and spectator silhouette refinements. Uses the existing reviewed crowd geometry and materials, no new third-party assets, recordings or dependencies. Asset inventory unchanged. Browser comparison screenshots are required to review the seating and framing visually.
 
 ## Hand-relative ball and all-sport foot contact (2026-12-25)
 

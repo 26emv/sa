@@ -3,6 +3,9 @@ on:
   push:
     branches: [full-soccer]
     paths: ['.github/blender/lod.py', '.github/workflows/blender-lod.yml']
+  pull_request:
+    branches: [main]
+    paths: ['.github/blender/lod.py', '.github/workflows/blender-lod.yml', 'dist/assets/player-lod.js']
   workflow_dispatch:
 permissions:
   contents: read

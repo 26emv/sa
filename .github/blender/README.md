@@ -42,3 +42,17 @@ swaps in full-detail body geometry for nearby camera views; distance meshes are
 used for broadcast and tactical views. A lazy high-detail cache plus frustum
 culling and simplified upper-tier spectators keep full-size matches tractable.
 Inspect browser-generated gameplay screenshots separately from the Blender render.
+
+
+### Joint-weight-preserving reduction (2026-12-31)
+
+The previous distance export transferred weights by global nearest coordinate,
+which mislabeled vertices around overlapping relaxed hands and shorts. The new
+recipe carries palette and skin vertex groups through Blender's decimation
+and normalizes the strongest two joint weights. It verifies that the match
+mesh introduces no joint edge absent from the original source and neither
+reduced body has arm-to-leg edges. The reviewed replacement preserves the
+exact geometry budgets; scene-test.mjs also measures actual posed triangle
+edge stretch and the browser suite captures the problematic sideline scenario.
+The Blender distance workflow runs on relevant PR changes; inspect its
+preview separately from actual gameplay.
