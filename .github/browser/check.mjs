@@ -161,7 +161,7 @@ async function play(touch,flat){
 // Unlike the UI play test these fixtures guarantee a turnover and loose ball,
 // with a matching wide composition to review row proportions and aisles.
 async function cameraComparisons(){
-  const page=await pageFor(false,false)
+  let page=await pageFor(false,false)
   for(const [sport,name] of [[1,'Basketball'],[2,'Gridiron']]){
     await page.setViewportSize({width:960,height:540})
     await page.evaluate(async sport=>{
@@ -225,7 +225,9 @@ async function cameraComparisons(){
     assert.deepEqual(errors,[])
   }
   // Reproducible two-player contact at the regulation visual separation.
-  await page.setViewportSize({width:960,height:540})
+  // Give the heavier full-stadium soccer scene a fresh WebGL page so retired
+  // basketball/gridiron contexts cannot delay its software-GPU capture.
+  await page.close();page=await pageFor(false,false)
   await page.evaluate(async ()=>{
     const {createView}=await import(new URL('view.js',location.href))
     const {match}=await import(new URL('engine.js',location.href))
@@ -243,7 +245,9 @@ async function cameraComparisons(){
     await page.waitForTimeout(65)
     await page.evaluate(()=>window.comparison.view.draw(window.comparison.g))
   }
-  if(process.env.SHOTS)await page.locator('#camera-comparison').screenshot({path:process.env.SHOTS+'/Soccer-fixture-shield-contact.jpg'})
+  // The fixed fixture spans the whole viewport. Avoid a redundant locator
+  // scroll/stability wait on a busy software WebGL renderer.
+  if(process.env.SHOTS)await page.screenshot({path:process.env.SHOTS+'/Soccer-fixture-shield-contact.jpg',timeout:60000})
   await page.evaluate(()=>{const {view,el}=window.comparison;view.dispose();el.remove();delete window.comparison})
   assert.deepEqual(errors,[])
   await page.close()
