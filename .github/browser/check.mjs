@@ -71,7 +71,7 @@ async function play(touch,flat){
     const before=await page.locator('#camera').innerText()
     await page.waitForFunction(n=>window.decodedClips>=n,[4,6,7][i])
     if(!i&&!flat){
-      assert(await page.evaluate(()=>['player-body.js','player-lod.js'].every(name=>performance.getEntriesByType('resource').some(r=>r.name.endsWith('/assets/'+name)))),'Reviewed full and distance meshes must load locally')
+      assert(await page.evaluate(()=>['player-body.js','player-lod.js'].every(name=>performance.getEntriesByType('resource').some(r=>new URL(r.name).pathname.endsWith('/assets/'+name)))),'Reviewed full and distance meshes must load locally')
       if(process.env.SHOTS)await page.screenshot({path:process.env.SHOTS+'/Soccer-broadcast'+(touch?'-touch':'')+'.jpg'})
     }
     if(touch){
