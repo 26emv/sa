@@ -1,7 +1,7 @@
 import * as T from './assets/three.module.min.js'
 import HEAD from './assets/player-head.js'
 import BODY from './assets/player-body.js'
-import LOD from './assets/player-lod.js'
+import LOD from './assets/player-lod.js?v=20261231-skin-weights'
 import MOTION from './assets/player-motion.js'
 const {sin,cos,PI,abs,min,max}=Math,clamp=(x,a=0,b=1)=>max(a,min(b,x)),mix=(a,b,t)=>a+(b-a)*t
 const tau=PI*2,angle=a=>Math.atan2(sin(a),cos(a)),smoothKick=t=>t*t*(3-2*t)
@@ -378,7 +378,7 @@ export function athlete(scene,p,i,s,weave=null,distanceLOD=false){
   inverseLeg.copy(chain).invert()
   bones[ankle].quaternion.setFromEuler(new T.Euler(toe,0,0)).premultiply(inverseLeg)
  }
- let blocking=0,yaw=p.dir,phase=0,lean=0,speed=0,clock=i,raise=0,carry=0,def=0,previous=-1
+ let blocking=0,yaw=p.dir,phase=0,lean=0,speed=0,clock=i,raise=0,carry=0,def=0,previous=-1,contact=0,contactSide=0
  root.position.set(p.x,0,p.z)
  function animate(g,dt){
   let q=g.p[i],has=g.o===i,dx=q.x-root.position.x,dz=q.z-root.position.z
@@ -392,6 +392,24 @@ export function athlete(scene,p,i,s,weave=null,distanceLOD=false){
   let heading=q.dir
   if(hoops&&!attack&&speed<4.8)heading=Math.atan2(g.ball.x-q.x,g.ball.z-q.z)
   if(!has&&speed<.7&&!g.ready)heading=Math.atan2(g.ball.x-q.x,g.ball.z-q.z)
+  // A shoulder-side shielding stance for close soccer challenges. This
+  // remains a visual pose: authoritative player locations and ball rules
+  // are unchanged, and the bias fades away as running speed increases.
+  let near=0,bias=0
+  if(s===0&&speed<4.5&&!g.ready&&!q.kick){
+   let nearest=null,best=1.24
+   for(let j=0;j<g.p.length;j++)if(g.p[j].team!==q.team){
+    const other=g.p[j],d=Math.hypot(other.x-q.x,other.z-q.z)
+    if(d<best&&(has||g.o===j||Math.hypot(g.ball.x-q.x,g.ball.z-q.z)<1.3)){nearest=other;best=d}
+   }
+   if(nearest){
+    const relative=angle(Math.atan2(nearest.x-q.x,nearest.z-q.z)-heading)
+    near=clamp((1.24-best)/.61)*(1-clamp((speed-1.1)/3.4))
+    bias=Math.abs(relative)>.10?Math.sign(relative):p.team?1:-1
+    heading-=bias*near*(has?.42:.25)
+   }
+  }
+  contact=mix(contact,near,damp(12));contactSide=mix(contactSide,bias*near,damp(10))
   if(windup||q.kick>0&&g.flight)heading=Math.atan2((g.flight?.x??(q.team?-g.L:g.L))-q.x,(g.flight?.z??0)-q.z)
   let turn=angle(heading-yaw)
   yaw+=reset?turn:clamp(turn*damp(13),-dt*10,dt*10)
@@ -413,7 +431,7 @@ export function athlete(scene,p,i,s,weave=null,distanceLOD=false){
   const idle=(1-pace)*(1-set),readyAthlete=hoops||football?idle*(.48+.52*def):idle*.30
   let contest=hoops&&!attack&&Math.hypot(q.x-g.ball.x,q.z-g.ball.z)<2.25&&((g.p[g.o]?.charge||0)>.12||g.flight?.points)?1:0
   blocking=mix(blocking,contest,damp(19));let reach=clamp((q.catchTime||0)/.32)
-  let crouch=set*.24+def*(1-pace*.7)*.093+windup*.082+readyAthlete*.040
+  let crouch=set*.24+def*(1-pace*.7)*.093+windup*.082+readyAthlete*.040+contact*.055
   let hipY=s===0?.912-crouch*.35+captured[6]*motionWeight-.012*run:.946-crouch+pace*(.014+.032*bounce-.029*run)+.008*sin(clock*3.7)
   const goals=[]
   {
@@ -421,12 +439,12 @@ export function athlete(scene,p,i,s,weave=null,distanceLOD=false){
    // Basketball defenders can face the ball while shuffling sideways; lead the
    // planted foot along actual travel rather than whichever way the torso faces.
    const moveX=v>.32?(cc*q.vx-sc*q.vz)/v:0,moveZ=v>.32?(sc*q.vx+cc*q.vz)/v:1
-   const baseWidth=s===0?.112:.125+.066*def*(1-pace)+.045*set
+   const baseWidth=s===0?.112+.027*contact:.125+.066*def*(1-pace)+.045*set
    const local=(x,z)=>({x:(cc*(x-root.position.x)-sc*(z-root.position.z))/mesh.scale.x,z:(sc*(x-root.position.x)+cc*(z-root.position.z))/mesh.scale.z})
    const world=(x,z)=>({x:root.position.x+cc*x*mesh.scale.x+sc*z*mesh.scale.z,z:root.position.z-sc*x*mesh.scale.x+cc*z*mesh.scale.z})
    for(const f of feet){
     const cycle=((phase/tau+(f.side===1?0:.5))%1+1)%1,stance=cycle<strideDuty
-    const baseX=f.side*baseWidth,baseZ=.015+set*f.side*.095+idle*f.side*(s===0?.035:.075)
+    const baseX=f.side*baseWidth,baseZ=.015+set*f.side*.095+idle*f.side*(s===0?.035+.06*contact:.075)
     const neutral=world(baseX,baseZ)
     const i=f.side===1?3:0,lead=.25+.08*gaitBlend
     const leadX=s===0?baseX:baseX+moveX*lead*.72,leadZ=s===0?lead:baseZ+moveZ*lead
@@ -479,7 +497,7 @@ export function athlete(scene,p,i,s,weave=null,distanceLOD=false){
   }
   bones[hip].position.set(.026*stride*pace+idle*.016*sin(clock*1.6),hipY+jump,-readyAthlete*.022)
   bones[hip].rotation.set(0,s===0?captured[8]*motionWeight:mix(-stride*.14*pace,captured[8],forwardMotion),-lean*.21)
-  bones[spine].rotation.set(.055+.42*set+(s===0?captured[7]*motionWeight:mix(.25*run+.1*pace,captured[7],forwardMotion))+crouch*1.6+.012*idle*sin(clock*2.8),(s===0?captured[9]*motionWeight:mix(stride*.35*pace,captured[9],forwardMotion))+(football?.32*swing:0),-lean*.12+(q.bump||0))
+  bones[spine].rotation.set(.055+.42*set+(s===0?captured[7]*motionWeight:mix(.25*run+.1*pace,captured[7],forwardMotion))+crouch*1.6+.012*idle*sin(clock*2.8),(s===0?captured[9]*motionWeight:mix(stride*.35*pace,captured[9],forwardMotion))+(football?.32*swing:0),-lean*.12+(q.bump||0)-contactSide*.065)
   const lookBall=angle(Math.atan2(g.ball.x-q.x,g.ball.z-q.z)-yaw)
   const scan=!has?clamp(lookBall,-.62,.62)*(.65-.32*run):0
   bones[head].rotation.set(-.05-.21*run-.38*set-.07*pace,-stride*.12*pace+clamp(turn,-.5,.5)+scan,lean*.16)
@@ -503,6 +521,7 @@ export function athlete(scene,p,i,s,weave=null,distanceLOD=false){
     const a=side===1?13:10,m=motionWeight*.92
     arm=mix(arm,captured[a],m);fore=mix(fore,captured[a+1],m);spread=mix(spread,captured[a+2],m)
     spread+=.22*Math.abs(lean)+.32*kick;fore-=.12*run;arm+=.16*lean*side
+    spread=mix(spread,.18+.12*contact,contact);fore=mix(fore,-.68,contact);arm-=.12*contact
    }
    if(keeper&&def)spread+=.28
    if(football&&set){arm=-.81;fore=-.16;spread=.21}

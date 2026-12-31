@@ -224,6 +224,28 @@ async function cameraComparisons(){
     })
     assert.deepEqual(errors,[])
   }
+  // Reproducible two-player contact at the regulation visual separation.
+  await page.setViewportSize({width:960,height:540})
+  await page.evaluate(async ()=>{
+    const {createView}=await import(new URL('view.js',location.href))
+    const {match}=await import(new URL('engine.js',location.href))
+    const g=match(0),el=document.createElement('div')
+    el.id='camera-comparison';el.style.cssText='position:fixed;inset:0;z-index:9999;background:#081425'
+    document.body.append(el)
+    Object.assign(g.p[0],{x:0,z:0,dir:0,vx:0,vz:0})
+    Object.assign(g.p[g.n],{x:0,z:.63,dir:Math.PI,vx:0,vz:0})
+    g.o=0;g.team=0;g.wait=0;g.ready=0;Object.assign(g.ball,{x:0,z:.28,y:.11})
+    const view=createView(el,g,0)
+    for(let i=0;i<5;i++)view.camera()
+    window.comparison={g,view,el};view.draw(g)
+  })
+  for(let i=0;i<10;i++){
+    await page.waitForTimeout(65)
+    await page.evaluate(()=>window.comparison.view.draw(window.comparison.g))
+  }
+  if(process.env.SHOTS)await page.locator('#camera-comparison').screenshot({path:process.env.SHOTS+'/Soccer-fixture-shield-contact.jpg'})
+  await page.evaluate(()=>{const {view,el}=window.comparison;view.dispose();el.remove();delete window.comparison})
+  assert.deepEqual(errors,[])
   await page.close()
   console.log('Deterministic close possession, defender, portrait loose-ball and wide seating captures passed')
 }

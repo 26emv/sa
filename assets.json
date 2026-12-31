@@ -141,7 +141,7 @@
     },
     "player-lod.js": {
       "license": "CC0-1.0",
-      "sha256": "d228000bf1ae2fa21cc400f3f3a0fc12fbd59eee601eaf3aaefee0d4452e70e1",
+      "sha256": "5b98c0abb720f7cbf97c2dc5092e15db94c17fc9b714cea9482a93b216016184",
       "source": "MakeHuman base mesh a8bc2d54ff0ac92e78ff71431b1023eda42bf482"
     },
     "player-motion.js": {

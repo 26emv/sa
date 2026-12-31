@@ -1,10 +1,10 @@
 """Reduce the exact reviewed CC0-derived player assets for crowded real-time matches.
-This introduces no new source geometry. Copy the nearest original joint/colour data
-to each retained vertex and retain the source provenance. Inspect the result in Cycles.
+This introduces no new source geometry. Transfer joint and garment data through the mesh collapse itself.
+Global nearest-point transfer can assign a palm to a nearby thigh in the bind pose. Inspect the result in Cycles.
 """
-import bpy, bmesh, hashlib, json, sys, math
+import bpy, hashlib, json, sys
 from pathlib import Path
-from mathutils import Vector, kdtree
+from mathutils import Vector
 repo=Path(sys.argv[sys.argv.index('--')+1]);out=Path(sys.argv[sys.argv.index('--')+2])
 manifest=json.loads((repo/'assets.json').read_text())['files']
 def load(name):
@@ -18,29 +18,61 @@ def create(name,data,ratio,head=False):
     scale=1 if head else .0001
     positions=[Vector(tuple(data['p'][i+j]*scale for j in range(3))) for i in range(0,len(data['p']),3)]
     faces=[data['f'][i:i+3] for i in range(0,len(data['f']),3)]
-    kd=kdtree.KDTree(len(positions))
-    for i,p in enumerate(positions):kd.insert(p,i)
-    kd.balance()
     m=bpy.data.meshes.new(name);m.from_pydata(positions,[],faces);m.update()
     o=bpy.data.objects.new(name,m);bpy.context.collection.objects.link(o);bpy.context.view_layer.objects.active=o
+    # Carry the original data through Blender's topological collapse using
+    # interpolated vertex groups, instead of a global nearest-coordinate lookup.
+    # This keeps the separate palms attached to their actual arm skeleton even
+    # when the relaxed bind-pose fingers touch the shorts.
+    keys=('tone',) if head else ('c',)
+    palette_count=6 if head else 8
+    tones=[o.vertex_groups.new(name=f'tone-{j}') for j in range(palette_count)]
+    for i,tone in enumerate(data[keys[0]]):tones[tone].add([i],1.,'REPLACE')
+    if not head:
+        joints=[o.vertex_groups.new(name=f'joint-{j}') for j in range(15)]
+        for i,(packed,weight) in enumerate(zip(data['b'],data['w'])):
+            a,b=packed>>4,packed&15;w=weight/255.
+            if a==b:joints[a].add([i],1.,'REPLACE')
+            else:
+                if w<1:joints[a].add([i],1.-w,'REPLACE')
+                if w>0:joints[b].add([i],w,'REPLACE')
     if ratio<1:
         dec=o.modifiers.new('Screen-distance real-time mesh budget','DECIMATE')
         dec.ratio=ratio;bpy.ops.object.modifier_apply(modifier=dec.name)
-    bm=bmesh.new();bm.from_mesh(o.data);bmesh.ops.triangulate(bm,faces=list(bm.faces));bm.to_mesh(o.data);bm.free()
+    assert all(len(f.vertices)==3 for f in o.data.polygons)
     dest={'p':[],'f':[],'tone':[]} if head else {'p':[],'f':[],'c':[],'b':[],'w':[]}
     for v in o.data.vertices:
-        _,i,_=kd.find(v.co)
         dest['p'].extend(round(x*10000) for x in v.co)
-        for key in ('tone',) if head else ('c','b','w'):dest[key].append(data[key][i])
+        values={g.group:g.weight for g in v.groups}
+        tone=max(range(palette_count),key=lambda j:values.get(j,0.))
+        assert values.get(tone,0.)>0,('missing palette',name,v.index)
+        dest[keys[0]].append(tone)
+        if not head:
+            ranked=sorted([(values.get(palette_count+j,0.),j) for j,g in enumerate(joints)],reverse=True)
+            (wa,a),(wb,b)=ranked[:2]
+            assert wa>0,('missing skin weights',name,v.index)
+            if wb<1e-6:b=a;wb=0.
+            dest['b'].append((a<<4)|b)
+            dest['w'].append(round(255*wb/(wa+wb)))
     for f in o.data.polygons:
         dest['f'].extend(f.vertices);f.use_smooth=True
     return o,dest
 # Keep meaningful silhouettes at broadcast distances; only the nearby players
 # use the full source meshes. The last variant is for the nearest terrace.
+def joint_edges(mesh):
+    def dominant(i):
+        return mesh['b'][i]&15 if mesh['w'][i]>127 else mesh['b'][i]>>4
+    return {tuple(sorted((dominant(a),dominant(b)))) for i in range(0,len(mesh['f']),3)
+        for a,b in zip(mesh['f'][i:i+3],mesh['f'][i+1:i+3]+mesh['f'][i:i+1])}
+source_edges=joint_edges(body)
+arm={3,4,5,9,10,11};leg={6,7,8,12,13,14}
 levels={}
 for name,hr,br in [('match',.086,.125),('crowd',.007,.015)]:
     h,hd=create(name+' head',head,hr,True)
     b,bd=create(name+' body',body,br)
+    edges=joint_edges(bd)
+    assert not any((a in arm and b in leg) or (b in arm and a in leg) for a,b in edges),('cross-limb weight',name)
+    if name=='match':assert edges<=source_edges,('unexpected joint edge',edges-source_edges)
     levels[name]={'h':hd,'b':bd}
     print('LOD_READY',name,len(hd['tone']),len(bd['c']))
     assert 40<=len(hd['tone'])<1500 and 100<=len(bd['c'])<2400
@@ -52,7 +84,7 @@ for name,hr,br in [('match',.086,.125),('crowd',.007,.015)]:
             x,y,z=v.co;v.co=(offset+x,-z,y)
             colors.data[i].color=((.36,.20,.12,1) if y<1.775 else (.035,.025,.021,1)) if ishead else pa[data['c'][i]]
         ob.data.update()
-dest=out/'player-lod.js';dest.write_text('/* Blender-decimated reviewed CC0 player meshes; see head-notice.txt. */\nexport default '+json.dumps(levels,separators=(',',':'))+'\n')
+dest=out/'player-lod.js';dest.write_text('/* Blender-decimated reviewed CC0 player meshes with topology-preserved skin weights; see head-notice.txt. */\nexport default '+json.dumps(levels,separators=(',',':'))+'\n')
 assert dest.stat().st_size<184000,dest.stat().st_size
 print('LOD_BYTES',dest.stat().st_size)
 scene=bpy.context.scene;scene.render.engine='CYCLES';scene.cycles.samples=32;scene.cycles.use_denoising=False

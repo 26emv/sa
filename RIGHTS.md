@@ -2,7 +2,25 @@
 
 The release target is original game content and permitted redistribution of the listed third-party files. A match against this inventory verifies bytes. It cannot decide ownership, similarity, trademark clearance, consent or whether an image resembles a real person. “Project” is a provenance category for this build. It makes no claim of exclusive copyright in generated images.
 
-Approved inventory SHA-256 `b4726d0c0c37cb1a743443ec14af98e2568f380ffdcb3b55581066c06e8b1e67`
+Approved inventory SHA-256 `d5631d17d8c1e0703a592ce865729caae9b5eae929d9d63aa74c07699e04b949`
+
+## Distance-mesh skinning repair (2026-12-31)
+
+Reviewed the locally regenerated Blender 4.3.2 export and its neutral Cycles
+preview. The sole changed inventory entry is `player-lod.js`, a derivative of
+the exact previously approved CC0 head and body files; no new source, license,
+or third-party art. Previous SHA-256 `d228000bf1ae2fa21cc400f3f3a0fc12fbd59eee601eaf3aaefee0d4452e70e1`;
+reviewed replacement `5b98c0abb720f7cbf97c2dc5092e15db94c17fc9b714cea9482a93b216016184`.
+Both levels retain byte-identical vertex coordinate arrays and triangle indices
+(match body 1,554 vertices/3,048 triangles; crowd body 193/365; heads unchanged
+in vertex and face counts). Topology-preserved vertex-group transfer replaces
+global nearest-coordinate skin and palette lookup. Match rig no longer
+introduces unrelated joint edges; both reduced bodies have zero arm-to-leg faces.
+The final recipe reproduced the exact reviewed replacement bytes locally.
+Actual skinned pose regressions and browser screenshots are required for
+runtime review. Original render-only close soccer shielding and crowd seated
+arm/leg pose refinements use the same assets and do not change engine state.
+Physical-mobile FPS remains unverified.
 
 ## Sport-specific arena and athlete presentation (2026-12-28)
 

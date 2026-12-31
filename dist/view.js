@@ -1,6 +1,6 @@
 import * as T from './assets/three.module.min.js'
-import {athlete} from './athlete.js?v=20261228-sport-architecture-v3'
-import LOD from './assets/player-lod.js'
+import {athlete} from './athlete.js?v=20261231-skin-weights'
+import LOD from './assets/player-lod.js?v=20261231-skin-weights'
 const pi=Math.PI,colors=['#1672ff','#e92347']
 function canvas(w,h){let c=document.createElement('canvas');c.width=w;c.height=h;return c.getContext('2d')}
 function court({s,L,W,n}){
@@ -663,12 +663,12 @@ function flat(el,g,field,mw,mh){
 // Each row shares one articulated fan mesh. Instance transforms and colors vary by seat.
 function terraces(scene,sections,add,L,W,full=false,sport=0){
  const clock={value:0},roar={value:0},positions=[],normals=[],parts=[],indices=[]
- function oval(x,y,z,w,h,l,material,arm=0){
+ function oval(x,y,z,w,h,l,material,arm=0,leg=0){
   const sphere=new T.SphereGeometry(1,4,3),p=sphere.attributes.position,base=positions.length/3
   for(let j=0;j<p.count;j++){
    let a=p.getX(j),b=p.getY(j),c=p.getZ(j)
    positions.push(x+a*w,y+b*h,z+c*l)
-   normals.push(a,b,c);parts.push(material,arm)
+   normals.push(a,b,c);parts.push(material,arm,leg)
   }
   for(let n of sphere.index.array)indices.push(n+base)
   sphere.dispose()
@@ -677,13 +677,13 @@ function terraces(scene,sections,add,L,W,full=false,sport=0){
  oval(0,1.59,.025,.101,.132,.107,1)
  oval(0,1.67,-.005,.109,.070,.112,2)
  for(let d of [-1,1]){
-  oval(.108*d,.42,0,.099,.425,.119,3)
+  oval(.108*d,.42,0,.099,.425,.119,3,0,1)
   oval(.24*d,1.16,.025,.079,.23,.08,0,d)
   oval(.25*d,.89,.113,.053,.154,.092,1,d)
   oval(.25*d,.763,.185,.052,.077,.054,1,d)
  }
  const geo=new T.BufferGeometry()
- for(const [key,array,n] of [['position',positions,3],['normal',normals,3],['part',parts,2]])geo.setAttribute(key,new T.Float32BufferAttribute(array,n))
+ for(const [key,array,n] of [['position',positions,3],['normal',normals,3],['part',parts,3]])geo.setAttribute(key,new T.Float32BufferAttribute(array,n))
  geo.setIndex(indices)
  // Nearest spectators use Blender-reduced anatomy; upper tiers keep
  // inexpensive individually animated silhouettes. No photographic crowd cards.
@@ -695,18 +695,22 @@ function terraces(scene,sections,add,L,W,full=false,sport=0){
    for(let j=0;j<count;j++){
     const x=data.p[j*3]*.0001,y=data.p[j*3+1]*.0001,z=data.p[j*3+2]*.0001
     verts.push(x,y,z)
-    if(isHead)part.push(y>1.735+Math.max(0,z)*.36?2:1,0)
+    if(isHead){
+     const tone=data.tone[j],hair=y>1.735+Math.max(0,z)*.36
+     part.push(hair?2:tone===2||tone===4||tone===5?4:1,0,0)
+    }
     else{const tone=data.c[j],b=data.b[j],w=data.w[j]/255,signJoint=k=>k>=3&&k<=5?-1:k>=9&&k<=11?1:0
-     part.push(tone===0?1:tone>=4?3:0,signJoint(b>>4)*(1-w)+signJoint(b&15)*w)}
+     const legJoint=k=>[6,7,8,12,13,14].includes(k)?1:0
+     part.push(tone===0?1:tone>=4?3:0,signJoint(b>>4)*(1-w)+signJoint(b&15)*w,legJoint(b>>4)*(1-w)+legJoint(b&15)*w)}
    }
    for(const j of data.f)face.push(j+offset)
   }
-  fanGeo.setAttribute('position',new T.Float32BufferAttribute(verts,3));fanGeo.setAttribute('part',new T.Float32BufferAttribute(part,2));fanGeo.setIndex(face);fanGeo.computeVertexNormals()
+  fanGeo.setAttribute('position',new T.Float32BufferAttribute(verts,3));fanGeo.setAttribute('part',new T.Float32BufferAttribute(part,3));fanGeo.setIndex(face);fanGeo.computeVertexNormals()
  }
  const mat=new T.MeshLambertMaterial()
  mat.onBeforeCompile=shader=>{
   Object.assign(shader.uniforms,{fanTime:clock,cheer:roar})
-  shader.vertexShader='attribute vec2 part; uniform float fanTime,cheer;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
+  shader.vertexShader='attribute vec3 part; uniform float fanTime,cheer;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
    vec3 seat=instanceMatrix[3].xyz;
    float seed=fract(sin(dot(seat,vec3(41.7,113.3,77.1)))*413.27);
    float phase=seed*62.8+fanTime*(2.0+seed*2.0);
@@ -724,14 +728,15 @@ function terraces(scene,sections,add,L,W,full=false,sport=0){
    // Actual sitting posture: lower the pelvis onto the chair, rotate the
    // thighs forward and keep the lower legs and shoes near the concrete tread.
    // Unlike compressing the whole body, the seated torso retains its length.
-   float thigh=clamp((.96-position.y)/.448,0.,1.);
-   float shin=clamp((.512-position.y)/.424,0.,1.);
+   float thigh=clamp((.96-position.y)/.448,0.,1.)*part.z;
+   float shin=clamp((.512-position.y)/.424,0.,1.)*part.z;
    transformed.y+=sit*(-.50+.43*thigh+.07*shin);
    transformed.z+=sit*(.39*thigh-.03*shin);
    if(abs(part.y)>.01){
     float forearm=clamp((1.24-position.y)/.40,0.,1.);
-    transformed.z+=sit*.14*forearm+clap*.19*forearm;
-    transformed.y+=sit*.035*forearm+clap*.17*forearm;
+    // Rest the forearms above the lap, not through the seat or thigh.
+    transformed.z+=sit*.25*forearm+clap*.15*forearm;
+    transformed.y+=sit*.22*forearm+clap*.12*forearm;
     transformed.x-=sign(part.y)*clap*(.06+.04*sin(phase*2.7))*forearm;
    }
    // Different upper-body widths, seated lean and head inclination; feet
@@ -744,8 +749,17 @@ function terraces(scene,sections,add,L,W,full=false,sport=0){
    if(position.y>1.38) transformed.x+=glance*(position.y-1.38);
    transformed.y+=.014*sin(phase*2.)+up*.105*abs(sin(phase));
 
-   if(part.x>.5)vColor.xyz=part.x<1.5?mix(vec3(.095,.042,.022),vec3(.80,.51,.34),fract(seed*9.)):part.x<2.5?mix(vec3(.023,.016,.012),vec3(.19,.13,.065),fract(seed*7.)):mix(vec3(.025,.034,.055),vec3(.15,.15,.14),fract(seed*17.));
-   else if(fract(seed*23.)>.67&&position.y>1.24&&position.y<1.29)vColor.xyz=mix(vColor.xyz,vec3(.54,.52,.48),.48);
+   if(part.x>.5){
+    vec3 complexion=mix(vec3(.125,.056,.028),vec3(.82,.54,.37),fract(seed*9.));
+    vColor.xyz=part.x<1.5?complexion:part.x<2.5?mix(vec3(.023,.016,.012),vec3(.19,.13,.065),fract(seed*7.)):part.x<3.5?mix(vec3(.025,.034,.055),vec3(.15,.15,.14),fract(seed*17.)):complexion*.42;
+   }else{
+    // Small variations in collars, sleeves and horizontal knit bands, all
+    // authored from the instance seed with no texture or extra draw call.
+    float style=fract(seed*23.);
+    if(style>.67&&position.y>1.24&&position.y<1.29)vColor.xyz=mix(vColor.xyz,vec3(.54,.52,.48),.48);
+    if(style<.20&&position.y>1.0&&position.y<1.34)vColor.xyz*=.86+.14*step(.52,fract(position.y*10.));
+    if(style>.84&&position.y>1.35)vColor.xyz=mix(vColor.xyz,vec3(.22,.24,.27),.34);
+   }
    
   `)
  }
@@ -812,7 +826,7 @@ function terraces(scene,sections,add,L,W,full=false,sport=0){
    const row=Math.floor(i/n),col=i%n,x=(col-(n-1)/2)*spacing,platform=depth+row*rowDepth
    const floor=lift+tier*drop+row*rowRise+.14,at=platform+rowDepth*.66,aisle=aisleColumns.has(col)
    if(aisle)continue
-   const empty=rand()<.11+(tier===2?.05:0),rot=section.wall.rotation.y
+   const empty=rand()<.085+(tier===2?.05:0)+.10*Math.max(0,Math.sin(col*.21+row*.56+tier)),rot=section.wall.rotation.y
    // The chair back faces the pitch, hips align above the seat, and seated
    // feet have room on the tread in front. Aisles contain no chair/fan instances.
    place(seats,seated,x,floor+.61,at+.24,.99,1,1,rot)
@@ -822,7 +836,7 @@ function terraces(scene,sections,add,L,W,full=false,sport=0){
    if(empty)continue
    const lateral=(rand()-.5)*.07,depthJitter=(rand()-.5)*.035
    pose.position.set(axis?d*(at-.03+depthJitter):x+lateral,floor,axis?x+lateral:d*(at-.03+depthJitter))
-   pose.rotation.set(0,rot+(rand()-.5)*.22,0)
+   pose.rotation.set(0,rot+(rand()-.5)*.40,0)
    pose.scale.set(.86+rand()*.20,.88+rand()*.14,.88+rand()*.12)
    pose.updateMatrix();fans.setMatrixAt(occupied,pose.matrix)
    fans.setColorAt(occupied++,new T.Color(colors[Math.floor(rand()*colors.length)]).multiplyScalar(.73+rand()*.27))

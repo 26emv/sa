@@ -1,5 +1,6 @@
 import {athlete,capturedGait} from './dist/athlete.js'
 import LOD from './dist/assets/player-lod.js'
+import BODY from './dist/assets/player-body.js'
 import * as Three from './dist/assets/three.module.min.js'
 import {match,step} from './dist/engine.js'
 import {readFileSync} from 'node:fs'
@@ -7,7 +8,7 @@ import assert from 'node:assert/strict'
 let gpu=false,calls=0,grassChecks=0,lastCamera,lastScene
 const T={...Three,WebGLRenderer:class {
  shadowMap={};setPixelRatio(){} setSize(){} dispose(){}
- render(scene,camera){scene.updateMatrixWorld();camera.updateMatrixWorld();lastCamera=camera;lastScene=scene;let meshes=0;scene.traverse(o=>{if(o.isMesh)meshes++;assert(o.matrixWorld.elements.every(Number.isFinite))});assert(meshes>50);let columns=0;scene.traverse(o=>{if(o.name==='Stadium support columns'){assert(o.isInstancedMesh&&o.count>0);columns++}});assert.equal(columns,4);let glazing=0,technical=0,continuous=0,batches=0;scene.traverse(o=>{if(o.name==='Club level glazing'){assert(o.isInstancedMesh&&o.count>3&&o.instanceColor);glazing++}if(o.name==='Technical area seats'){assert(o.isInstancedMesh&&o.count>=24);technical++}if(o.name==='Continuous aisle handrails'){assert(o.isInstancedMesh&&o.count>0);continuous++}if(o.name==='Batched stadium architecture'){assert(o.isInstancedMesh&&o.count>=5&&o.instanceColor);batches++}});assert.equal(glazing,4);assert.equal(technical,2);assert.equal(continuous,12);assert.equal(batches,4);let crowds=0;scene.traverse(o=>{if(o.name==='Animated supporter section'){assert(o.isInstancedMesh&&o.count>50);crowds++}});assert.equal(crowds,12,'Every arena must have 3D animated audiences');let risers=0;scene.traverse(o=>{if(o.name==='Occluding stand backing')assert(!o.visible,'Seating backing must not obscure seated people');if(o.name==='Solid seating risers')risers++});assert.equal(risers,12);let rigs=0;scene.traverse(o=>{if(!o.isSkinnedMesh)return;rigs++;o.skeleton.update();assert(o.skeleton.bones.length===15);assert(o.geometry.attributes.position.count>1200);assert.equal(o.geometry.attributes.surfaceKind.count,o.geometry.attributes.position.count);assert(o.geometry.attributes.surfaceKind.array.every(n=>Number.isFinite(n)&&n>=0&&n<=5));assert(o.skeleton.boneMatrices.every(Number.isFinite))});assert(rigs>=6);scene.traverse(o=>{if(o.name==='Close range grass'){assert(o.isInstancedMesh);assert([8000,16000].includes(o.count));assert.equal(o.geometry.attributes.position.count,18);assert(o.geometry.attributes.normal.array.every(Number.isFinite));assert(!o.frustumCulled);const shader={uniforms:{},vertexShader:'#include <begin_vertex>',fragmentShader:'#include <map_fragment>\n#include <normal_fragment_begin>'};o.material.onBeforeCompile(shader);assert(shader.vertexShader.includes('grassCentre')&&shader.fragmentShader.includes('paintedTurf'));grassChecks++}});calls++}
+ render(scene,camera){scene.updateMatrixWorld();camera.updateMatrixWorld();lastCamera=camera;lastScene=scene;let meshes=0;scene.traverse(o=>{if(o.isMesh)meshes++;assert(o.matrixWorld.elements.every(Number.isFinite))});assert(meshes>50);let columns=0;scene.traverse(o=>{if(o.name==='Stadium support columns'){assert(o.isInstancedMesh&&o.count>0);columns++}});assert.equal(columns,4);let glazing=0,technical=0,continuous=0,batches=0;scene.traverse(o=>{if(o.name==='Club level glazing'){assert(o.isInstancedMesh&&o.count>3&&o.instanceColor);glazing++}if(o.name==='Technical area seats'){assert(o.isInstancedMesh&&o.count>=24);technical++}if(o.name==='Continuous aisle handrails'){assert(o.isInstancedMesh&&o.count>0);continuous++}if(o.name==='Batched stadium architecture'){assert(o.isInstancedMesh&&o.count>=5&&o.instanceColor);batches++}});assert.equal(glazing,4);assert.equal(technical,2);assert.equal(continuous,12);assert.equal(batches,4);let crowds=0;scene.traverse(o=>{if(o.name==='Animated supporter section'){assert(o.isInstancedMesh&&o.count>50);assert.equal(o.geometry.attributes.part.itemSize,3);assert(o.geometry.attributes.part.array.every(Number.isFinite));crowds++}});assert.equal(crowds,12,'Every arena must have 3D animated audiences');let risers=0;scene.traverse(o=>{if(o.name==='Occluding stand backing')assert(!o.visible,'Seating backing must not obscure seated people');if(o.name==='Solid seating risers')risers++});assert.equal(risers,12);let rigs=0;scene.traverse(o=>{if(!o.isSkinnedMesh)return;rigs++;o.skeleton.update();assert(o.skeleton.bones.length===15);assert(o.geometry.attributes.position.count>1200);assert.equal(o.geometry.attributes.surfaceKind.count,o.geometry.attributes.position.count);assert(o.geometry.attributes.surfaceKind.array.every(n=>Number.isFinite(n)&&n>=0&&n<=5));assert(o.skeleton.boneMatrices.every(Number.isFinite))});assert(rigs>=6);scene.traverse(o=>{if(o.name==='Close range grass'){assert(o.isInstancedMesh);assert([8000,16000].includes(o.count));assert.equal(o.geometry.attributes.position.count,18);assert(o.geometry.attributes.normal.array.every(Number.isFinite));assert(!o.frustumCulled);const shader={uniforms:{},vertexShader:'#include <begin_vertex>',fragmentShader:'#include <map_fragment>\n#include <normal_fragment_begin>'};o.material.onBeforeCompile(shader);assert(shader.vertexShader.includes('grassCentre')&&shader.fragmentShader.includes('paintedTurf'));grassChecks++}});calls++}
 }}
 const createView=new Function('T','athlete','LOD',readFileSync('dist/view.js','utf8').replace(/^import .*\n/gm,'').replace('export function','function')+';return createView')(T,athlete,LOD)
 global.Image=class {};global.devicePixelRatio=1
@@ -302,3 +303,68 @@ for(const sport of [0,1,2]){
  console.log('Post-stop ankle transition',sport,peak.toFixed(3),'m peak frame displacement')
  rig.disposeDetail();rig.mesh.geometry.dispose()
 }
+
+// Topological reduction must never transfer a vertex to an unrelated joint
+// just because the relaxed bind pose places fingers against the thigh.
+function jointEdges(data){
+ const edges=new Set(),dominant=i=>data.w[i]>127?data.b[i]&15:data.b[i]>>4
+ for(let t=0;t<data.f.length;t+=3)for(let j=0;j<3;j++){
+  const a=dominant(data.f[t+j]),b=dominant(data.f[t+(j+1)%3])
+  edges.add(Math.min(a,b)+':'+Math.max(a,b))
+ }
+ return edges
+}
+const sourceEdges=jointEdges(BODY)
+const arm=new Set([3,4,5,9,10,11]),leg=new Set([6,7,8,12,13,14])
+for(const level of ['match','crowd']){
+ const edges=jointEdges(LOD[level].b)
+ for(const edge of edges){
+  const [a,b]=edge.split(':').map(Number)
+  assert(!(arm.has(a)&&leg.has(b)||arm.has(b)&&leg.has(a)),'LOD must not connect hands/arms to legs')
+  if(level==='match')assert(sourceEdges.has(edge),'Reduced player introduced unrelated bone edge: '+edge)
+ }
+}
+console.log('Topology-preserving skin weights verified in both reduced rigs')
+
+// Measure actual skinned geometry, not merely finite bone matrices. Exercise
+// deep defensive contest, forward run and recovery at the distance LOD that
+// previously produced metre-long triangles across the shorts.
+for(const sport of [0,1,2]){
+ const g=match(sport),i=g.n,p=g.p[i],rig=athlete(new Three.Scene(),p,i,sport,null,true)
+ const pos=rig.mesh.geometry.attributes.position,idx=rig.mesh.geometry.index.array
+ const offset=pos.count-LOD.match.b.c.length,edges=new Map(),a=new Three.Vector3(),b=new Three.Vector3()
+ for(let t=0;t<idx.length;t+=3)for(let j=0;j<3;j++){
+  const x=idx[t+j],y=idx[t+(j+1)%3];if(x<offset||y<offset)continue
+  const key=Math.min(x,y)+':'+Math.max(x,y)
+  if(!edges.has(key))edges.set(key,[x,y,a.fromBufferAttribute(pos,x).distanceTo(b.fromBufferAttribute(pos,y))])
+ }
+ const points=Array.from({length:pos.count},()=>new Three.Vector3());let peak=0,severe=0
+ g.ready=0;g.wait=0;g.team=0;g.o=0;p.x=0;p.z=0;p.dir=0
+ for(let frame=0;frame<100;frame++){
+  const speed=frame<20?0:frame<65?4.5:0;p.vx=0;p.vz=speed;p.z+=speed/60;g.tick+=1/60
+  Object.assign(g.ball,{x:p.x,z:p.z+1.2});g.p[0].charge=frame<15?.5:0
+  rig.animate(g,1/60);rig.root.updateMatrixWorld(true);rig.mesh.skeleton.update()
+  for(let j=offset;j<pos.count;j++)rig.mesh.getVertexPosition(j,points[j])
+  let count=0
+  for(const [x,y,base] of edges.values()){
+   const dist=points[x].distanceTo(points[y]),excess=dist-base
+   peak=Math.max(peak,excess);if(excess>.11&&dist>base*2)count++
+  }
+  severe=Math.max(severe,count)
+ }
+ assert(peak<.20&&severe<=12,'Distance kit deformation exceeded a safe pose bound: '+sport+' '+peak+' '+severe)
+ console.log('Skinned distance-body peak excess edge stretch',sport,peak.toFixed(3),'m; severe edges',severe)
+ rig.disposeDetail();rig.mesh.geometry.dispose()
+}
+{
+ const g=match(0),p=g.p[0],opp=g.p[g.n],rig=athlete(new Three.Scene(),p,0,0,null,true)
+ Object.assign(p,{x:0,z:0,dir:0,vx:0,vz:0});Object.assign(opp,{x:0,z:.63,dir:Math.PI,vx:0,vz:0})
+ g.wait=0;g.ready=0;g.team=0;g.o=0;Object.assign(g.ball,{x:0,z:.28,y:.11})
+ const locations=g.p.map(q=>[q.x,q.z,q.dir])
+ for(let n=0;n<50;n++){g.tick+=1/60;rig.animate(g,1/60)}
+ assert(Math.abs(rig.root.rotation.y)>.25&&Math.abs(rig.root.rotation.y)<.6,'Close shield stance should turn the shoulder without spinning')
+ assert(rig.root.position.distanceTo(new Three.Vector3(0,0,0))<.001)
+ assert.deepEqual(g.p.map(q=>[q.x,q.z,q.dir]),locations,'Visual contact must not move authoritative players')
+ rig.disposeDetail();rig.mesh.geometry.dispose()
+}
+console.log('Close soccer shield pose preserves authoritative locations')
